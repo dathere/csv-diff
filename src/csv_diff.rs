@@ -181,6 +181,8 @@ let mut diff_byte_records: DiffByteRecords = csv_byte_diff
     )
     .try_to_diff_byte_records()?;
 
+diff_byte_records.sort_by_line();
+
 let diff_byte_rows = diff_byte_records.as_slice();
 
 assert_eq!(
