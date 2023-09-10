@@ -8,7 +8,7 @@ use crossbeam_channel::{Receiver, Sender};
 use std::{
     cmp::{max, Ordering},
     collections::{hash_map::IntoIter, VecDeque},
-    convert::{TryFrom, TryInto},
+    convert::TryInto,
 };
 use thiserror::Error;
 
