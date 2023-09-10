@@ -18,14 +18,15 @@ cache:
     - .cargo/git/db
 
 # Install cargo dependencies
-build:cargo:
-  stage: build
-  variables:
-    CARGO_TARPAULIN_VERSION: "0.12.0"
-  script:
+# build:cargo:
+#   stage: build
+#   variables:
+#     CARGO_TARPAULIN_VERSION: "0.12.0"
+#   script:
     # Install tools for code coverage report
-    - PATH=.cargo/bin:$PATH
-    - 'which cargo-tarpaulin || cargo install cargo-tarpaulin --version "$CARGO_TARPAULIN_VERSION"'
+    # cargo-tarpaulin 0.12.0 requires rustc 1.65, but our MSRV is 1.63, so we disable it for now
+    # - PATH=.cargo/bin:$PATH
+    # - 'which cargo-tarpaulin || cargo install cargo-tarpaulin --version "$CARGO_TARPAULIN_VERSION"'
 
 
 # Optional: Pick zero or more services to be used on all builds.
@@ -45,7 +46,7 @@ build:cargo:
 # Use cargo to test the project
 test:cargo:
   script:
-    - rustc --version && cargo --version && cargo tarpaulin --version # Print version info for debugging
+    - rustc --version && cargo --version && #cargo tarpaulin --version # Print version info for debugging
     #- cargo tarpaulin -v  tarpaulin has a bug, where it segfaults in ci; for now we disable it
     - cargo test -v # testing default features
     - cargo test --features crossbeam-threads --no-default-features -v # testing optional features
