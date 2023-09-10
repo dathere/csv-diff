@@ -1776,6 +1776,66 @@ mod tests {
 
     #[cfg(feature = "rayon-threads")]
     #[test]
+    fn diff_multiple_lines_different_delimiters_with_header_added_modified_and_deleted(
+    ) -> Result<(), Box<dyn Error>> {
+        let csv_left = "\
+                        header1,header2,header3\n\
+                        a,b,c\n\
+                        d,e,f\n\
+                        x,y,z";
+        let csv_right = "\
+                        header1;header2;header3\n\
+                        g;h;i\n\
+                        a;b;d\n\
+                        x;y;z";
+
+        let expected = DiffByteRecords(vec![
+            DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "d"]), 3),
+                field_indices: vec![2],
+            },
+            DiffByteRecord::Add(ByteRecordLineInfo::new(
+                csv::ByteRecord::from(vec!["g", "h", "i"]),
+                2,
+            )),
+            DiffByteRecord::Delete(ByteRecordLineInfo::new(
+                csv::ByteRecord::from(vec!["d", "e", "f"]),
+                3,
+            )),
+        ]);
+
+        csv_diff_local_with_sorting(
+            csv::ReaderBuilder::new()
+                .has_headers(true)
+                .from_reader_seek(csv_left.as_bytes())
+                .into(),
+            csv::ReaderBuilder::new()
+                .has_headers(true)
+                .delimiter(b';')
+                .from_reader_seek(csv_right.as_bytes())
+                .into(),
+            expected.clone(),
+            CsvByteDiffLocal::new()?,
+        )?;
+
+        csv_diff_with_sorting(
+            csv::ReaderBuilder::new()
+                .has_headers(true)
+                .from_reader(csv_left.as_bytes())
+                .into(),
+            csv::ReaderBuilder::new()
+                .has_headers(true)
+                .delimiter(b';')
+                .from_reader(csv_right.as_bytes())
+                .into(),
+            expected,
+            CsvByteDiff::new()?,
+        )
+    }
+
+    #[cfg(feature = "rayon-threads")]
+    #[test]
     fn diff_multiple_lines_with_header_modified_at_end_added_at_end() -> Result<(), Box<dyn Error>>
     {
         let csv_left = "\
