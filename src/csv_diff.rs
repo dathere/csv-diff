@@ -676,16 +676,13 @@ mod tests {
     use pretty_assertions::assert_eq;
     use std::error::Error;
 
-    fn csv_diff_local_with_sorting<T: CsvHashTaskSpawnerLocal>(
-        csv_left: &str,
-        csv_right: &str,
+    fn csv_diff_local_with_sorting<T: CsvHashTaskSpawnerLocal, R: Read + Seek + Send>(
+        csv_left: Csv<R>,
+        csv_right: Csv<R>,
         mut expected: DiffByteRecords,
         csv_diff: CsvByteDiffLocal<T>,
     ) -> Result<(), Box<dyn Error>> {
-        let mut diff_res_actual = csv_diff.diff(
-            Csv::with_reader_seek(csv_left.as_bytes()),
-            Csv::with_reader_seek(csv_right.as_bytes()),
-        )?;
+        let mut diff_res_actual = csv_diff.diff(csv_left, csv_right)?;
 
         diff_res_actual.sort_by_line();
         expected.sort_by_line();
@@ -695,16 +692,13 @@ mod tests {
         Ok(())
     }
 
-    fn csv_diff_with_sorting<T: CsvHashTaskSpawner>(
-        csv_left: &'static str,
-        csv_right: &'static str,
+    fn csv_diff_with_sorting<T: CsvHashTaskSpawner, R: Read + Send + 'static>(
+        csv_left: Csv<R>,
+        csv_right: Csv<R>,
         mut expected: DiffByteRecords,
         csv_diff: CsvByteDiff<T>,
     ) -> Result<(), Box<dyn Error>> {
-        let diff_iter = csv_diff.diff(
-            Csv::with_reader(csv_left.as_bytes()),
-            Csv::with_reader(csv_right.as_bytes()),
-        );
+        let diff_iter = csv_diff.diff(csv_left, csv_right);
 
         let diff_byte_records: csv::Result<Vec<DiffByteRecord>> = diff_iter.collect();
         let diff_byte_records = diff_byte_records?;
@@ -724,13 +718,18 @@ mod tests {
         let expected = DiffByteRecords(vec![]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -766,13 +765,18 @@ mod tests {
         let expected = DiffByteRecords(vec![]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -788,13 +792,18 @@ mod tests {
         let expected = DiffByteRecords(vec![]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -860,13 +869,18 @@ mod tests {
         let expected = DiffByteRecords(vec![]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -882,13 +896,18 @@ mod tests {
         let expected = DiffByteRecords(vec![]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -935,13 +954,18 @@ mod tests {
         }]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -960,13 +984,18 @@ mod tests {
         ))]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1014,13 +1043,18 @@ mod tests {
         ))]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1069,13 +1103,18 @@ mod tests {
         }]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1095,13 +1134,18 @@ mod tests {
         }]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1127,13 +1171,18 @@ mod tests {
         }]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1150,7 +1199,12 @@ mod tests {
 
         let expected = DiffByteRecords(vec![]);
 
-        csv_diff_local_with_sorting(csv_left, csv_right, expected, CsvByteDiffLocal::new()?)
+        csv_diff_local_with_sorting(
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
+            expected,
+            CsvByteDiffLocal::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1168,13 +1222,18 @@ mod tests {
         let expected = DiffByteRecords(vec![]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1196,13 +1255,18 @@ mod tests {
         ))]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1224,13 +1288,18 @@ mod tests {
         ))]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1252,13 +1321,18 @@ mod tests {
         ))]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1280,13 +1354,18 @@ mod tests {
         ))]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1308,13 +1387,18 @@ mod tests {
         ))]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1336,13 +1420,18 @@ mod tests {
         ))]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1366,13 +1455,18 @@ mod tests {
         }]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1397,13 +1491,18 @@ mod tests {
         }]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1427,13 +1526,18 @@ mod tests {
         }]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1458,13 +1562,18 @@ mod tests {
         }]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1488,13 +1597,18 @@ mod tests {
         }]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1519,13 +1633,18 @@ mod tests {
         }]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1555,13 +1674,18 @@ mod tests {
         ]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1591,13 +1715,18 @@ mod tests {
         ]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1631,13 +1760,18 @@ mod tests {
         ]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1667,13 +1801,18 @@ mod tests {
         ]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1704,13 +1843,18 @@ mod tests {
         ]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1737,13 +1881,18 @@ mod tests {
         ]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1774,13 +1923,18 @@ mod tests {
         ]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1832,13 +1986,18 @@ mod tests {
         ]);
 
         csv_diff_local_with_sorting(
-            csv_left,
-            csv_right,
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
             expected.clone(),
             CsvByteDiffLocal::new()?,
         )?;
 
-        csv_diff_with_sorting(csv_left, csv_right, expected, CsvByteDiff::new()?)
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1893,10 +2052,17 @@ mod tests {
             field_indices: vec![2],
         }]);
 
-        csv_diff_local_with_sorting(csv_left, csv_right, expected, csv_diff_local)
+        csv_diff_local_with_sorting(
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
+            expected,
+            csv_diff_local,
+        )
 
         // TODO: also create a builder for `CsvByteDiff`, so that we can test the following
-        // csv_diff_with_sorting(csv_left, csv_right, expected, csv_diff)?
+        // csv_diff_with_sorting(
+        // Csv::with_reader(csv_left.as_bytes()),
+        // Csv::with_reader(csv_right.as_bytes()), expected, csv_diff)?
     }
 
     #[cfg(feature = "rayon-threads")]
@@ -1938,10 +2104,17 @@ mod tests {
             )),
         ]);
 
-        csv_diff_local_with_sorting(csv_left, csv_right, expected, csv_diff)
+        csv_diff_local_with_sorting(
+            Csv::with_reader_seek(csv_left),
+            Csv::with_reader_seek(csv_right),
+            expected,
+            csv_diff,
+        )
 
         // TODO: also create a builder for `CsvByteDiff`, so that we can test the following
-        // csv_diff_with_sorting(csv_left, csv_right, expected, csv_diff)?
+        // csv_diff_with_sorting(
+        // Csv::with_reader(csv_left.as_bytes()),
+        // Csv::with_reader(csv_right.as_bytes()), expected, csv_diff)?
     }
 
     #[cfg(feature = "rayon-threads")]
