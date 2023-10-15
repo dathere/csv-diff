@@ -457,12 +457,7 @@ impl MaxCapacityThreshold {
     }
     fn calc_new(&mut self, current_line: u64) {
         if current_line % 100 == 0 {
-            self.0 = max(
-                10,
-                (current_line / 100)
-                    .try_into()
-                    .unwrap_or(usize::MAX),
-            );
+            self.0 = max(10, (current_line / 100).try_into().unwrap_or(usize::MAX));
         }
     }
 }
@@ -491,6 +486,8 @@ pub struct DiffByteRecordsIterator {
     csv_records_right_map_iter: Option<IntoIter<u128, HashMapValue<csv::ByteRecord>>>,
     max_capacity_left_map: MaxCapacityThreshold,
     max_capacity_right_map: MaxCapacityThreshold,
+    visited_record_count_left: u64,
+    visited_record_count_right: u64,
     sender_csv_records_recycle: Sender<csv::ByteRecord>,
 }
 
@@ -515,6 +512,8 @@ impl DiffByteRecordsIterator {
             csv_records_right_map_iter: None,
             max_capacity_left_map: MaxCapacityThreshold(10),
             max_capacity_right_map: MaxCapacityThreshold(10),
+            visited_record_count_left: 0,
+            visited_record_count_right: 0,
             sender_csv_records_recycle,
         }
     }
@@ -557,9 +556,7 @@ impl Iterator for DiffByteRecordsIterator {
                     byte_record: Ok(byte_record_left),
                     record_hash: record_hash_left,
                 }) => {
-                    let byte_record_left_line =
-                        // TODO: the closure _might_ be a performance bottleneck!?
-                        byte_record_left.position().map_or(0, |pos| pos.line());
+                    self.visited_record_count_left += 1;
                     match self.csv_records_right_map.get_mut(&record_hash_left.key) {
                         Some(hash_map_val) => {
                             if let HashMapValue::Initial(record_hash_right, byte_record_right) =
@@ -589,9 +586,12 @@ impl Iterator for DiffByteRecordsIterator {
                         }
                     }
                     if self.max_capacity_right_map.value() > 0
-                        && byte_record_left_line % self.max_capacity_right_map.value() as u64 == 0
+                        && self.visited_record_count_left
+                            % self.max_capacity_right_map.value() as u64
+                            == 0
                     {
-                        self.max_capacity_right_map.calc_new(byte_record_left_line);
+                        self.max_capacity_right_map
+                            .calc_new(self.visited_record_count_left);
                         for (_k, v) in self
                             .csv_records_right_map
                             .extract_if(|_k, v| !matches!(v, HashMapValue::Initial(..)))
@@ -662,9 +662,7 @@ impl Iterator for DiffByteRecordsIterator {
                     byte_record: Ok(byte_record_right),
                     record_hash: record_hash_right,
                 }) => {
-                    // TODO: the closure _might_ be a performance bottleneck!?
-                    let byte_record_right_line =
-                        byte_record_right.position().map_or(0, |pos| pos.line());
+                    self.visited_record_count_right += 1;
                     match self.csv_records_left_map.get_mut(&record_hash_right.key) {
                         Some(hash_map_val) => {
                             if let HashMapValue::Initial(record_hash_left, byte_record_left) =
@@ -694,9 +692,12 @@ impl Iterator for DiffByteRecordsIterator {
                         }
                     }
                     if self.max_capacity_left_map.value() > 0
-                        && byte_record_right_line % self.max_capacity_left_map.value() as u64 == 0
+                        && self.visited_record_count_right
+                            % self.max_capacity_left_map.value() as u64
+                            == 0
                     {
-                        self.max_capacity_left_map.calc_new(byte_record_right_line);
+                        self.max_capacity_left_map
+                            .calc_new(self.visited_record_count_right);
                         for (_k, v) in self
                             .csv_records_left_map
                             .extract_if(|_k, v| !matches!(v, HashMapValue::Initial(..)))
