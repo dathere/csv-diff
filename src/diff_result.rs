@@ -586,7 +586,7 @@ impl Iterator for DiffByteRecordsIterator {
         if !self.buf.is_empty() {
             return self.buf.pop_front();
         }
-        while let Some(csv_left_right_parse_result) = self.csv_left_right_parse_results.next() {
+        for csv_left_right_parse_result in &mut self.csv_left_right_parse_results {
             match csv_left_right_parse_result {
                 CsvLeftRightParseResult::Left(CsvByteRecordWithHash {
                     byte_record: Ok(byte_record_left),
