@@ -1,6 +1,6 @@
 use crate::{
     csv_parse_result::{CsvByteRecordWithHash, CsvLeftRightParseResult},
-    diff_result::DiffByteRecordsIterator,
+    diff_result::{DiffByteRecordFirstRow, DiffByteRecordsIterator},
 };
 use crossbeam_channel::{Receiver, Sender};
 
@@ -20,6 +20,7 @@ impl CsvHashReceiverStreamComparer {
         }
     }
     pub fn recv_hashes_and_compare(self) -> DiffByteRecordsIterator {
-        DiffByteRecordsIterator::new(self.receiver, self.sender_csv_records_recycle)
+        DiffByteRecordFirstRow::new(self.receiver)
+            .into_diff_byte_record_iter(self.sender_csv_records_recycle)
     }
 }

@@ -500,7 +500,11 @@ impl MaxCapacityThreshold {
 /// See the example on [`CsvByteDiff`](crate::csv_diff::CsvByteDiff) for general usage.
 pub struct DiffByteRecordsIterator {
     buf: VecDeque<csv::Result<DiffByteRecord>>,
-    csv_left_right_parse_results: Receiver<CsvLeftRightParseResult<CsvByteRecordWithHash>>,
+    num_columns: Option<usize>,
+    csv_left_right_parse_results: std::iter::Chain<
+        std::vec::IntoIter<CsvLeftRightParseResult<CsvByteRecordWithHash>>,
+        crossbeam_channel::IntoIter<CsvLeftRightParseResult<CsvByteRecordWithHash>>,
+    >,
     csv_records_left_map: CsvByteRecordValueMap,
     csv_records_left_map_iter: Option<IntoIter<u128, HashMapValue<csv::ByteRecord>>>,
     csv_records_right_map: CsvByteRecordValueMap,
@@ -514,11 +518,16 @@ pub struct DiffByteRecordsIterator {
 
 impl DiffByteRecordsIterator {
     pub(crate) fn new(
-        csv_left_right_parse_results: Receiver<CsvLeftRightParseResult<CsvByteRecordWithHash>>,
+        csv_left_right_parse_results: std::iter::Chain<
+            std::vec::IntoIter<CsvLeftRightParseResult<CsvByteRecordWithHash>>,
+            crossbeam_channel::IntoIter<CsvLeftRightParseResult<CsvByteRecordWithHash>>,
+        >,
         sender_csv_records_recycle: Sender<csv::ByteRecord>,
+        num_columns: Option<usize>,
     ) -> Self {
         Self {
             buf: Default::default(),
+            num_columns,
             csv_left_right_parse_results,
             csv_records_left_map: HashMap::new(),
             csv_records_left_map_iter: None,
@@ -530,6 +539,17 @@ impl DiffByteRecordsIterator {
             max_capacity_right_map: MaxCapacityThreshold(10),
             sender_csv_records_recycle,
         }
+    }
+
+    /// Return the number of fields a [`DiffByteRecord`] will have that is
+    /// yielded by this iterator.
+    /// This returns `None`, if the first record of both the left and right CSV
+    /// couldn't be parsed successfully.
+    ///
+    /// Note: This produces only one value, because when comparing two CSVs, they
+    /// must have the same number of fields for each record.
+    pub fn num_columns(&self) -> Option<usize> {
+        self.num_columns
     }
 
     pub fn try_to_diff_byte_records(self) -> csv::Result<DiffByteRecords> {
@@ -544,7 +564,7 @@ impl Iterator for DiffByteRecordsIterator {
         if !self.buf.is_empty() {
             return self.buf.pop_front();
         }
-        while let Ok(csv_left_right_parse_result) = self.csv_left_right_parse_results.recv() {
+        while let Some(csv_left_right_parse_result) = self.csv_left_right_parse_results.next() {
             match csv_left_right_parse_result {
                 CsvLeftRightParseResult::Left(CsvByteRecordWithHash {
                     byte_record: Ok(byte_record_left),
@@ -849,6 +869,81 @@ impl Iterator for DiffByteRecordsIterator {
             _ => (),
         }
         None
+    }
+}
+
+pub(crate) struct DiffByteRecordFirstRow {
+    csv_left_right_parse_results: Receiver<CsvLeftRightParseResult<CsvByteRecordWithHash>>,
+    num_cols: Option<usize>,
+    first_few: Vec<CsvLeftRightParseResult<CsvByteRecordWithHash>>,
+}
+
+impl DiffByteRecordFirstRow {
+    pub(crate) fn new(
+        csv_left_right_parse_results: Receiver<CsvLeftRightParseResult<CsvByteRecordWithHash>>,
+    ) -> Self {
+        Self {
+            csv_left_right_parse_results,
+            num_cols: Default::default(),
+            first_few: Default::default(),
+        }
+    }
+
+    pub(crate) fn into_diff_byte_record_iter(
+        mut self,
+        sender_csv_records_recycle: Sender<csv::ByteRecord>,
+    ) -> DiffByteRecordsIterator {
+        let parse_result = &self.csv_left_right_parse_results;
+        match (parse_result.recv(), parse_result.recv()) {
+            (Ok(csv_left_right_parse_result_first), Ok(csv_left_right_parse_result_second)) => {
+                let len_first = csv_left_right_parse_result_first
+                    .byte_record_result()
+                    .map(|csv| csv.len())
+                    .ok();
+                let len_second = csv_left_right_parse_result_second
+                    .byte_record_result()
+                    .map(|csv| csv.len())
+                    .ok();
+                self.num_cols = max(len_first, len_second);
+                self.first_few = vec![
+                    csv_left_right_parse_result_first,
+                    csv_left_right_parse_result_second,
+                ];
+            }
+            (Ok(csv_left_right_parse_result), Err(_))
+            | (Err(_), Ok(csv_left_right_parse_result)) => {
+                self.num_cols = csv_left_right_parse_result
+                    .byte_record_result()
+                    .map(|csv| csv.len())
+                    .ok();
+                self.first_few = vec![csv_left_right_parse_result];
+            }
+            (Err(_), Err(_)) => {
+                // nothing to do
+            }
+        }
+        DiffByteRecordsIterator::new(
+            self.first_few
+                .into_iter()
+                .chain(self.csv_left_right_parse_results),
+            sender_csv_records_recycle,
+            self.num_cols,
+        )
+    }
+}
+
+trait ByteRecordResultFromParseResult {
+    fn byte_record_result(&self) -> Result<&csv::ByteRecord, &csv::Error>;
+}
+
+impl ByteRecordResultFromParseResult for CsvLeftRightParseResult<CsvByteRecordWithHash> {
+    fn byte_record_result(&self) -> Result<&csv::ByteRecord, &csv::Error> {
+        match self {
+            CsvLeftRightParseResult::Left(CsvByteRecordWithHash { byte_record, .. })
+            | CsvLeftRightParseResult::Right(CsvByteRecordWithHash { byte_record, .. }) => {
+                byte_record.as_ref()
+            }
+        }
     }
 }
 
