@@ -700,9 +700,7 @@ mod tests {
     ) -> Result<(), Box<dyn Error>> {
         let diff_iter = csv_diff.diff(csv_left, csv_right);
 
-        let diff_byte_records: csv::Result<Vec<DiffByteRecord>> = diff_iter.collect();
-        let diff_byte_records = diff_byte_records?;
-        let mut actual = DiffByteRecords(diff_byte_records);
+        let mut actual = diff_iter.try_to_diff_byte_records()?;
         actual.sort_by_line();
         expected.sort_by_line();
 
@@ -712,10 +710,10 @@ mod tests {
 
     #[cfg(feature = "rayon-threads")]
     #[test]
-    fn diff_empty_no_diff() -> Result<(), Box<dyn Error>> {
+    fn diff_empty_headers_flag_true_no_diff() -> Result<(), Box<dyn Error>> {
         let csv_left = "";
         let csv_right = "";
-        let expected = DiffByteRecords(vec![]);
+        let expected = DiffByteRecords::new(vec![], None);
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -734,7 +732,7 @@ mod tests {
 
     #[cfg(feature = "rayon-threads")]
     #[test]
-    fn diff_no_headers_empty_no_diff() -> Result<(), Box<dyn Error>> {
+    fn diff_empty_headers_flag_false_no_diff() -> Result<(), Box<dyn Error>> {
         let csv_left = "";
         let csv_right = "";
 
@@ -750,7 +748,7 @@ mod tests {
                     .into(),
             )
             .unwrap();
-        let diff_res_expected = DiffByteRecords(vec![]);
+        let diff_res_expected = DiffByteRecords::new(vec![], None);
 
         assert_eq!(diff_res_actual, diff_res_expected);
         Ok(())
@@ -762,7 +760,7 @@ mod tests {
         let csv_left = "header1,header2,header3";
         let csv_right = "header1,header2,header3";
 
-        let expected = DiffByteRecords(vec![]);
+        let expected = DiffByteRecords::new(vec![], Some(3));
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -789,7 +787,7 @@ mod tests {
                         header1,header2,header3\n\
                         a,b,c";
 
-        let expected = DiffByteRecords(vec![]);
+        let expected = DiffByteRecords::new(vec![], Some(3));
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -826,7 +824,7 @@ mod tests {
                     .into(),
             )
             .unwrap();
-        let diff_res_expected = DiffByteRecords(vec![]);
+        let diff_res_expected = DiffByteRecords::new(vec![], Some(3));
 
         assert_eq!(diff_res_actual, diff_res_expected);
         Ok(())
@@ -852,7 +850,7 @@ mod tests {
                     .into(),
             )
             .unwrap();
-        let diff_res_expected = DiffByteRecords(vec![]);
+        let diff_res_expected = DiffByteRecords::new(vec![], Some(3));
 
         assert_eq!(diff_res_actual, diff_res_expected);
         Ok(())
@@ -866,7 +864,7 @@ mod tests {
                         header1,header2,header3";
         let csv_right = "";
 
-        let expected = DiffByteRecords(vec![]);
+        let expected = DiffByteRecords::new(vec![], Some(3));
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -893,7 +891,7 @@ mod tests {
                         header1,header2,header3\n\
                         ༼,౪,༽";
 
-        let expected = DiffByteRecords(vec![]);
+        let expected = DiffByteRecords::new(vec![], Some(3));
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -931,7 +929,7 @@ mod tests {
                     .into(),
             )
             .unwrap();
-        let diff_res_expected = DiffByteRecords(vec![]);
+        let diff_res_expected = DiffByteRecords::new(vec![], Some(3));
 
         assert_eq!(diff_res_actual, diff_res_expected);
         Ok(())
@@ -947,11 +945,14 @@ mod tests {
                         header1,header2,header3\n\
                         ༼,౪,༼";
 
-        let expected = DiffByteRecords(vec![DiffByteRecord::Modify {
-            delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["༼", "౪", "༽"]), 2),
-            add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["༼", "౪", "༼"]), 2),
-            field_indices: vec![2],
-        }]);
+        let expected = DiffByteRecords::new(
+            vec![DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["༼", "౪", "༽"]), 2),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["༼", "౪", "༼"]), 2),
+                field_indices: vec![2],
+            }],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -978,10 +979,13 @@ mod tests {
                         header1,header2,header3\n\
                         a,b,c";
 
-        let expected = DiffByteRecords(vec![DiffByteRecord::Add(ByteRecordLineInfo::new(
-            csv::ByteRecord::from(vec!["a", "b", "c"]),
-            2,
-        ))]);
+        let expected = DiffByteRecords::new(
+            vec![DiffByteRecord::Add(ByteRecordLineInfo::new(
+                csv::ByteRecord::from(vec!["a", "b", "c"]),
+                2,
+            ))],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1019,9 +1023,13 @@ mod tests {
                     .into(),
             )
             .unwrap();
-        let diff_res_expected = DiffByteRecords(vec![DiffByteRecord::Add(
-            ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 1),
-        )]);
+        let diff_res_expected = DiffByteRecords::new(
+            vec![DiffByteRecord::Add(ByteRecordLineInfo::new(
+                csv::ByteRecord::from(vec!["a", "b", "c"]),
+                1,
+            ))],
+            Some(3),
+        );
 
         assert_eq!(diff_res_actual, diff_res_expected);
         Ok(())
@@ -1037,10 +1045,13 @@ mod tests {
                         header1,header2,header3\n\
                         ";
 
-        let expected = DiffByteRecords(vec![DiffByteRecord::Delete(ByteRecordLineInfo::new(
-            csv::ByteRecord::from(vec!["a", "b", "c"]),
-            2,
-        ))]);
+        let expected = DiffByteRecords::new(
+            vec![DiffByteRecord::Delete(ByteRecordLineInfo::new(
+                csv::ByteRecord::from(vec!["a", "b", "c"]),
+                2,
+            ))],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1078,9 +1089,13 @@ mod tests {
                     .into(),
             )
             .unwrap();
-        let diff_res_expected = DiffByteRecords(vec![DiffByteRecord::Delete(
-            ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 1),
-        )]);
+        let diff_res_expected = DiffByteRecords::new(
+            vec![DiffByteRecord::Delete(ByteRecordLineInfo::new(
+                csv::ByteRecord::from(vec!["a", "b", "c"]),
+                1,
+            ))],
+            Some(3),
+        );
 
         assert_eq!(diff_res_actual, diff_res_expected);
         Ok(())
@@ -1096,11 +1111,14 @@ mod tests {
                         header1,header2,header3\n\
                         a,b,d";
 
-        let expected = DiffByteRecords(vec![DiffByteRecord::Modify {
-            delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
-            add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "d"]), 2),
-            field_indices: vec![2],
-        }]);
+        let expected = DiffByteRecords::new(
+            vec![DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "d"]), 2),
+                field_indices: vec![2],
+            }],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1127,11 +1145,14 @@ mod tests {
                         header1,header2,header3\n\
                         a,c,d";
 
-        let expected = DiffByteRecords(vec![DiffByteRecord::Modify {
-            delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
-            add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "c", "d"]), 2),
-            field_indices: vec![1, 2],
-        }]);
+        let expected = DiffByteRecords::new(
+            vec![DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "c", "d"]), 2),
+                field_indices: vec![1, 2],
+            }],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1158,17 +1179,20 @@ mod tests {
                         header1,header2,header3,header4,header5,header6,header7,header8\n\
                         a,c,d,e,f,g,h,i";
 
-        let expected = DiffByteRecords(vec![DiffByteRecord::Modify {
-            delete: ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["a", "b", "c", "d", "e", "f", "g", "h"]),
-                2,
-            ),
-            add: ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["a", "c", "d", "e", "f", "g", "h", "i"]),
-                2,
-            ),
-            field_indices: vec![1, 2, 3, 4, 5, 6, 7],
-        }]);
+        let expected = DiffByteRecords::new(
+            vec![DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["a", "b", "c", "d", "e", "f", "g", "h"]),
+                    2,
+                ),
+                add: ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["a", "c", "d", "e", "f", "g", "h", "i"]),
+                    2,
+                ),
+                field_indices: vec![1, 2, 3, 4, 5, 6, 7],
+            }],
+            Some(8),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1197,7 +1221,7 @@ mod tests {
                         a,b,c\n\
                         d,e,f";
 
-        let expected = DiffByteRecords(vec![]);
+        let expected = DiffByteRecords::new(vec![], Some(3));
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1219,7 +1243,7 @@ mod tests {
                         d,e,f\n\
                         a,b,c";
 
-        let expected = DiffByteRecords(vec![]);
+        let expected = DiffByteRecords::new(vec![], Some(3));
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1249,10 +1273,13 @@ mod tests {
                         a,b,c\n\
                         d,e,f";
 
-        let expected = DiffByteRecords(vec![DiffByteRecord::Add(ByteRecordLineInfo::new(
-            csv::ByteRecord::from(vec!["x", "y", "z"]),
-            2,
-        ))]);
+        let expected = DiffByteRecords::new(
+            vec![DiffByteRecord::Add(ByteRecordLineInfo::new(
+                csv::ByteRecord::from(vec!["x", "y", "z"]),
+                2,
+            ))],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1282,10 +1309,13 @@ mod tests {
                         x,y,z\n\
                         d,e,f";
 
-        let expected = DiffByteRecords(vec![DiffByteRecord::Add(ByteRecordLineInfo::new(
-            csv::ByteRecord::from(vec!["x", "y", "z"]),
-            3,
-        ))]);
+        let expected = DiffByteRecords::new(
+            vec![DiffByteRecord::Add(ByteRecordLineInfo::new(
+                csv::ByteRecord::from(vec!["x", "y", "z"]),
+                3,
+            ))],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1315,10 +1345,13 @@ mod tests {
                         d,e,f\n\
                         x,y,z";
 
-        let expected = DiffByteRecords(vec![DiffByteRecord::Add(ByteRecordLineInfo::new(
-            csv::ByteRecord::from(vec!["x", "y", "z"]),
-            4,
-        ))]);
+        let expected = DiffByteRecords::new(
+            vec![DiffByteRecord::Add(ByteRecordLineInfo::new(
+                csv::ByteRecord::from(vec!["x", "y", "z"]),
+                4,
+            ))],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1348,10 +1381,13 @@ mod tests {
                         a,b,c\n\
                         d,e,f";
 
-        let expected = DiffByteRecords(vec![DiffByteRecord::Delete(ByteRecordLineInfo::new(
-            csv::ByteRecord::from(vec!["x", "y", "z"]),
-            2,
-        ))]);
+        let expected = DiffByteRecords::new(
+            vec![DiffByteRecord::Delete(ByteRecordLineInfo::new(
+                csv::ByteRecord::from(vec!["x", "y", "z"]),
+                2,
+            ))],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1381,10 +1417,13 @@ mod tests {
                         a,b,c\n\
                         d,e,f";
 
-        let expected = DiffByteRecords(vec![DiffByteRecord::Delete(ByteRecordLineInfo::new(
-            csv::ByteRecord::from(vec!["x", "y", "z"]),
-            3,
-        ))]);
+        let expected = DiffByteRecords::new(
+            vec![DiffByteRecord::Delete(ByteRecordLineInfo::new(
+                csv::ByteRecord::from(vec!["x", "y", "z"]),
+                3,
+            ))],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1414,10 +1453,13 @@ mod tests {
                         a,b,c\n\
                         d,e,f";
 
-        let expected = DiffByteRecords(vec![DiffByteRecord::Delete(ByteRecordLineInfo::new(
-            csv::ByteRecord::from(vec!["x", "y", "z"]),
-            4,
-        ))]);
+        let expected = DiffByteRecords::new(
+            vec![DiffByteRecord::Delete(ByteRecordLineInfo::new(
+                csv::ByteRecord::from(vec!["x", "y", "z"]),
+                4,
+            ))],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1448,11 +1490,14 @@ mod tests {
                         d,e,f\n\
                         x,y,z";
 
-        let expected = DiffByteRecords(vec![DiffByteRecord::Modify {
-            delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
-            add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "x", "c"]), 2),
-            field_indices: vec![1],
-        }]);
+        let expected = DiffByteRecords::new(
+            vec![DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "x", "c"]), 2),
+                field_indices: vec![1],
+            }],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1484,11 +1529,14 @@ mod tests {
                         a,x,c\n\
                         x,y,z";
 
-        let expected = DiffByteRecords(vec![DiffByteRecord::Modify {
-            delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
-            add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "x", "c"]), 3),
-            field_indices: vec![1],
-        }]);
+        let expected = DiffByteRecords::new(
+            vec![DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "x", "c"]), 3),
+                field_indices: vec![1],
+            }],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1519,11 +1567,14 @@ mod tests {
                         d,x,f\n\
                         x,y,z";
 
-        let expected = DiffByteRecords(vec![DiffByteRecord::Modify {
-            delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["d", "e", "f"]), 3),
-            add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["d", "x", "f"]), 3),
-            field_indices: vec![1],
-        }]);
+        let expected = DiffByteRecords::new(
+            vec![DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["d", "e", "f"]), 3),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["d", "x", "f"]), 3),
+                field_indices: vec![1],
+            }],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1555,11 +1606,14 @@ mod tests {
                         a,b,c\n\
                         x,y,z";
 
-        let expected = DiffByteRecords(vec![DiffByteRecord::Modify {
-            delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["d", "e", "f"]), 3),
-            add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["d", "x", "f"]), 2),
-            field_indices: vec![1],
-        }]);
+        let expected = DiffByteRecords::new(
+            vec![DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["d", "e", "f"]), 3),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["d", "x", "f"]), 2),
+                field_indices: vec![1],
+            }],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1590,11 +1644,14 @@ mod tests {
                         d,e,f\n\
                         x,x,z";
 
-        let expected = DiffByteRecords(vec![DiffByteRecord::Modify {
-            delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["x", "y", "z"]), 4),
-            add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["x", "x", "z"]), 4),
-            field_indices: vec![1],
-        }]);
+        let expected = DiffByteRecords::new(
+            vec![DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["x", "y", "z"]), 4),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["x", "x", "z"]), 4),
+                field_indices: vec![1],
+            }],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1626,11 +1683,14 @@ mod tests {
                         a,b,c\n\
                         d,e,f";
 
-        let expected = DiffByteRecords(vec![DiffByteRecord::Modify {
-            delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["x", "y", "z"]), 4),
-            add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["x", "x", "z"]), 2),
-            field_indices: vec![1],
-        }]);
+        let expected = DiffByteRecords::new(
+            vec![DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["x", "y", "z"]), 4),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["x", "x", "z"]), 2),
+                field_indices: vec![1],
+            }],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1662,16 +1722,19 @@ mod tests {
                         g,h,i\n\
                         x,y,z";
 
-        let expected = DiffByteRecords(vec![
-            DiffByteRecord::Delete(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["d", "e", "f"]),
-                3,
-            )),
-            DiffByteRecord::Add(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["g", "h", "i"]),
-                3,
-            )),
-        ]);
+        let expected = DiffByteRecords::new(
+            vec![
+                DiffByteRecord::Delete(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["d", "e", "f"]),
+                    3,
+                )),
+                DiffByteRecord::Add(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["g", "h", "i"]),
+                    3,
+                )),
+            ],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1703,16 +1766,19 @@ mod tests {
                         x,y,z\n\
                         g,h,i";
 
-        let expected = DiffByteRecords(vec![
-            DiffByteRecord::Delete(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["d", "e", "f"]),
-                3,
-            )),
-            DiffByteRecord::Add(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["g", "h", "i"]),
-                4,
-            )),
-        ]);
+        let expected = DiffByteRecords::new(
+            vec![
+                DiffByteRecord::Delete(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["d", "e", "f"]),
+                    3,
+                )),
+                DiffByteRecord::Add(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["g", "h", "i"]),
+                    4,
+                )),
+            ],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1743,21 +1809,24 @@ mod tests {
                         a,b,d\n\
                         x,y,z";
 
-        let expected = DiffByteRecords(vec![
-            DiffByteRecord::Modify {
-                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
-                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "d"]), 3),
-                field_indices: vec![2],
-            },
-            DiffByteRecord::Add(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["g", "h", "i"]),
-                2,
-            )),
-            DiffByteRecord::Delete(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["d", "e", "f"]),
-                3,
-            )),
-        ]);
+        let expected = DiffByteRecords::new(
+            vec![
+                DiffByteRecord::Modify {
+                    delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
+                    add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "d"]), 3),
+                    field_indices: vec![2],
+                },
+                DiffByteRecord::Add(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["g", "h", "i"]),
+                    2,
+                )),
+                DiffByteRecord::Delete(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["d", "e", "f"]),
+                    3,
+                )),
+            ],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1789,21 +1858,24 @@ mod tests {
                         a;b;d\n\
                         x;y;z";
 
-        let expected = DiffByteRecords(vec![
-            DiffByteRecord::Modify {
-                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
-                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "d"]), 3),
-                field_indices: vec![2],
-            },
-            DiffByteRecord::Add(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["g", "h", "i"]),
-                2,
-            )),
-            DiffByteRecord::Delete(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["d", "e", "f"]),
-                3,
-            )),
-        ]);
+        let expected = DiffByteRecords::new(
+            vec![
+                DiffByteRecord::Modify {
+                    delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
+                    add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "d"]), 3),
+                    field_indices: vec![2],
+                },
+                DiffByteRecord::Add(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["g", "h", "i"]),
+                    2,
+                )),
+                DiffByteRecord::Delete(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["d", "e", "f"]),
+                    3,
+                )),
+            ],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             csv::ReaderBuilder::new()
@@ -1848,17 +1920,20 @@ mod tests {
                         x,y,a\n\
                         g,h,i";
 
-        let expected = DiffByteRecords(vec![
-            DiffByteRecord::Modify {
-                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["x", "y", "z"]), 3),
-                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["x", "y", "a"]), 3),
-                field_indices: vec![2],
-            },
-            DiffByteRecord::Add(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["g", "h", "i"]),
-                4,
-            )),
-        ]);
+        let expected = DiffByteRecords::new(
+            vec![
+                DiffByteRecord::Modify {
+                    delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["x", "y", "z"]), 3),
+                    add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["x", "y", "a"]), 3),
+                    field_indices: vec![2],
+                },
+                DiffByteRecord::Add(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["g", "h", "i"]),
+                    4,
+                )),
+            ],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1891,16 +1966,19 @@ mod tests {
                         j,k,l\n\
                         m,n,o";
 
-        let expected = DiffByteRecords(vec![
-            DiffByteRecord::Add(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["j", "k", "l"]),
-                5,
-            )),
-            DiffByteRecord::Add(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["m", "n", "o"]),
-                6,
-            )),
-        ]);
+        let expected = DiffByteRecords::new(
+            vec![
+                DiffByteRecord::Add(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["j", "k", "l"]),
+                    5,
+                )),
+                DiffByteRecord::Add(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["m", "n", "o"]),
+                    6,
+                )),
+            ],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1929,16 +2007,19 @@ mod tests {
                         header1,header2,header3\n\
                         a,b,c";
 
-        let expected = DiffByteRecords(vec![
-            DiffByteRecord::Delete(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["d", "e", "f"]),
-                3,
-            )),
-            DiffByteRecord::Delete(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["g", "h", "i"]),
-                4,
-            )),
-        ]);
+        let expected = DiffByteRecords::new(
+            vec![
+                DiffByteRecord::Delete(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["d", "e", "f"]),
+                    3,
+                )),
+                DiffByteRecord::Delete(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["g", "h", "i"]),
+                    4,
+                )),
+            ],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1969,18 +2050,21 @@ mod tests {
                         d,e,f\n\
                         g,h,x";
 
-        let expected = DiffByteRecords(vec![
-            DiffByteRecord::Modify {
-                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
-                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "x"]), 2),
-                field_indices: vec![2],
-            },
-            DiffByteRecord::Modify {
-                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["g", "h", "i"]), 4),
-                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["g", "h", "x"]), 4),
-                field_indices: vec![2],
-            },
-        ]);
+        let expected = DiffByteRecords::new(
+            vec![
+                DiffByteRecord::Modify {
+                    delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
+                    add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "x"]), 2),
+                    field_indices: vec![2],
+                },
+                DiffByteRecord::Modify {
+                    delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["g", "h", "i"]), 4),
+                    add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["g", "h", "x"]), 4),
+                    field_indices: vec![2],
+                },
+            ],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -2016,34 +2100,37 @@ mod tests {
                         x,y,z\n\
                         j,k,x\n";
 
-        let expected = DiffByteRecords(vec![
-            DiffByteRecord::Modify {
-                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
-                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "x"]), 2),
-                field_indices: vec![2],
-            },
-            DiffByteRecord::Delete(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["d", "e", "f"]),
-                3,
-            )),
-            DiffByteRecord::Add(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["p", "q", "r"]),
-                3,
-            )),
-            DiffByteRecord::Delete(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["g", "h", "i"]),
-                4,
-            )),
-            DiffByteRecord::Modify {
-                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["j", "k", "l"]), 5),
-                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["j", "k", "x"]), 6),
-                field_indices: vec![2],
-            },
-            DiffByteRecord::Add(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["x", "y", "z"]),
-                5,
-            )),
-        ]);
+        let expected = DiffByteRecords::new(
+            vec![
+                DiffByteRecord::Modify {
+                    delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
+                    add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "x"]), 2),
+                    field_indices: vec![2],
+                },
+                DiffByteRecord::Delete(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["d", "e", "f"]),
+                    3,
+                )),
+                DiffByteRecord::Add(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["p", "q", "r"]),
+                    3,
+                )),
+                DiffByteRecord::Delete(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["g", "h", "i"]),
+                    4,
+                )),
+                DiffByteRecord::Modify {
+                    delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["j", "k", "l"]), 5),
+                    add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["j", "k", "x"]), 6),
+                    field_indices: vec![2],
+                },
+                DiffByteRecord::Add(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["x", "y", "z"]),
+                    5,
+                )),
+            ],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -2106,11 +2193,14 @@ mod tests {
                         header1,header2,header3\n\
                         a,b,d";
 
-        let expected = DiffByteRecords(vec![DiffByteRecord::Modify {
-            delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
-            add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "d"]), 2),
-            field_indices: vec![2],
-        }]);
+        let expected = DiffByteRecords::new(
+            vec![DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "d"]), 2),
+                field_indices: vec![2],
+            }],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -2148,21 +2238,24 @@ mod tests {
             .primary_key_columns(vec![0, 1])
             .build()?;
 
-        let expected = DiffByteRecords(vec![
-            DiffByteRecord::Modify {
-                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
-                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "x"]), 2),
-                field_indices: vec![2],
-            },
-            DiffByteRecord::Delete(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["d", "e", "f"]),
-                3,
-            )),
-            DiffByteRecord::Add(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["d", "f", "f"]),
-                4,
-            )),
-        ]);
+        let expected = DiffByteRecords::new(
+            vec![
+                DiffByteRecord::Modify {
+                    delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
+                    add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "x"]), 2),
+                    field_indices: vec![2],
+                },
+                DiffByteRecord::Delete(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["d", "e", "f"]),
+                    3,
+                )),
+                DiffByteRecord::Add(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["d", "f", "f"]),
+                    4,
+                )),
+            ],
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left),
@@ -2345,21 +2438,24 @@ mod tests {
             Csv::with_reader_seek(csv_right.as_bytes()),
         )
         .unwrap();
-        let mut diff_res_expected = DiffByteRecords(vec![
-            DiffByteRecord::Modify {
-                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
-                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "x"]), 2),
-                field_indices: vec![2],
-            },
-            DiffByteRecord::Delete(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["d", "e", "f"]),
-                3,
-            )),
-            DiffByteRecord::Add(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["d", "f", "f"]),
-                4,
-            )),
-        ]);
+        let mut diff_res_expected = DiffByteRecords::new(
+            vec![
+                DiffByteRecord::Modify {
+                    delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
+                    add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "x"]), 2),
+                    field_indices: vec![2],
+                },
+                DiffByteRecord::Delete(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["d", "e", "f"]),
+                    3,
+                )),
+                DiffByteRecord::Add(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["d", "f", "f"]),
+                    4,
+                )),
+            ],
+            Some(3),
+        );
 
         diff_res_actual.sort_by_line();
         diff_res_expected.sort_by_line();
@@ -2399,24 +2495,26 @@ mod tests {
             Csv::with_reader_seek(csv_right.as_bytes()),
         );
 
-        let diff_res_iter: csv::Result<Vec<_>> = diff_res_iter.collect();
-        let mut diff_res_actual: DiffByteRecords = DiffByteRecords(diff_res_iter?);
+        let mut diff_res_actual: DiffByteRecords = diff_res_iter.try_to_diff_byte_records()?;
 
-        let mut diff_res_expected = DiffByteRecords(vec![
-            DiffByteRecord::Modify {
-                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
-                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "x"]), 2),
-                field_indices: vec![2],
-            },
-            DiffByteRecord::Delete(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["d", "e", "f"]),
-                3,
-            )),
-            DiffByteRecord::Add(ByteRecordLineInfo::new(
-                csv::ByteRecord::from(vec!["d", "f", "f"]),
-                4,
-            )),
-        ]);
+        let mut diff_res_expected = DiffByteRecords::new(
+            vec![
+                DiffByteRecord::Modify {
+                    delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
+                    add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "x"]), 2),
+                    field_indices: vec![2],
+                },
+                DiffByteRecord::Delete(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["d", "e", "f"]),
+                    3,
+                )),
+                DiffByteRecord::Add(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["d", "f", "f"]),
+                    4,
+                )),
+            ],
+            Some(3),
+        );
 
         diff_res_actual.sort_by_line();
         diff_res_expected.sort_by_line();
