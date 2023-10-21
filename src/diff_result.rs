@@ -459,9 +459,10 @@ impl IntoIterator for DiffByteRecords {
     type IntoIter = DiffByteRecordsIntoIterator;
 
     fn into_iter(self) -> Self::IntoIter {
+        let num_columns = self.num_columns();
         DiffByteRecordsIntoIterator {
             inner: self.inner.into_iter(),
-            num_columns: self.num_columns(),
+            num_columns,
         }
     }
 }
