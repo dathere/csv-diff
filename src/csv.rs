@@ -58,6 +58,10 @@ impl<R> Csv<R> {
     pub fn into_csv_reader(self) -> csv::Reader<R> {
         self.csv_reader
     }
+
+    pub(crate) fn csv_reader_mut(&mut self) -> &mut csv::Reader<R> {
+        &mut self.csv_reader
+    }
 }
 
 impl<R> From<csv::Reader<R>> for Csv<R> {
