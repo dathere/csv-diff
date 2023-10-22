@@ -109,8 +109,8 @@ where
 {
     pub fn diff<R: Read + Send + 'static>(
         &self,
-        csv_left: Csv<R>,
-        csv_right: Csv<R>,
+        mut csv_left: Csv<R>,
+        mut csv_right: Csv<R>,
     ) -> DiffByteRecordsIterator {
         use crossbeam_channel::unbounded;
 
@@ -120,6 +120,18 @@ where
         let (sender_csv_recycle, receiver_csv_recycle) = unbounded();
 
         let hts = self.hash_task_spawner.take().take();
+
+        let (csv_reader_left, csv_reader_right) =
+            (csv_left.csv_reader_mut(), csv_right.csv_reader_mut());
+        let headers = (
+            csv_reader_left
+                .has_headers()
+                .then(|| csv_reader_left.byte_headers().cloned()),
+            csv_reader_right
+                .has_headers()
+                .then(|| csv_reader_right.byte_headers().cloned()),
+        )
+            .into();
 
         let (hash_task_spawner, receiver_diff_byte_record_iter) =
             // TODO: remove unwrap!!!
@@ -134,7 +146,7 @@ where
                     csv_right,
                     receiver_csv_recycle
                 ),
-                CsvHashReceiverStreamComparer::new(receiver, sender_csv_recycle),
+                CsvHashReceiverStreamComparer::new(receiver, sender_csv_recycle).headers(headers),
                 self.primary_key_columns.clone(),
             );
 
