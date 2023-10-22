@@ -1,8 +1,5 @@
-use crate::csv_headers::Headers;
-use crate::csv_headers::HeadersParsed;
-use crate::csv_parse_result::CsvLeftRightParseResult;
-use crate::csv_parse_result::RecordHash;
-use crate::csv_parse_result::RecordHashWithPosition;
+use crate::csv_headers::*;
+use crate::csv_parse_result::{CsvLeftRightParseResult, RecordHash, RecordHashWithPosition};
 use crate::csv_parser_hasher::HashMapValue;
 use crate::diff_result::*;
 use crate::diff_row::*;
