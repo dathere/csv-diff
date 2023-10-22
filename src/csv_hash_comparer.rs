@@ -1,3 +1,5 @@
+use crate::csv_headers::Headers;
+use crate::csv_headers::HeadersParsed;
 use crate::csv_parse_result::CsvLeftRightParseResult;
 use crate::csv_parse_result::RecordHash;
 use crate::csv_parse_result::RecordHashWithPosition;
@@ -84,13 +86,53 @@ impl<R: Read + std::io::Seek> CsvHashComparer<R> {
             Item = CsvLeftRightParseResult<RecordHashWithPosition>,
         >,
     ) -> csv::Result<DiffByteRecords> {
+        let (csv_seek_left_reader, csv_seek_right_reader) = (
+            &mut self.csv_seek_left_reader,
+            &mut self.csv_seek_right_reader,
+        );
+        let headers_parsed: HeadersParsed = (
+            csv_seek_left_reader
+                .has_headers()
+                .then(|| csv_seek_left_reader.byte_headers().cloned()),
+            csv_seek_right_reader
+                .has_headers()
+                .then(|| csv_seek_right_reader.byte_headers().cloned()),
+        )
+            .into();
+
+        let headers: Headers = headers_parsed.try_into()?;
+
         let mut csv_left_right_parse_results = csv_left_right_parse_results.into_iter();
-        let (num_columns, first_few) = match (
-            csv_left_right_parse_results.next(),
-            csv_left_right_parse_results.next(),
-        ) {
-            (Some(first), Some(second)) => {
-                let (first_num_cols, second_num_cols) = (
+
+        let (num_columns, first_few) = match headers.max_num_cols() {
+            nc @ Some(_) => (nc, Default::default()),
+            None => match (
+                csv_left_right_parse_results.next(),
+                csv_left_right_parse_results.next(),
+            ) {
+                (Some(first), Some(second)) => {
+                    let (first_num_cols, second_num_cols) = (
+                        first
+                            .parse_record(
+                                &mut self.csv_seek_left_reader,
+                                &mut self.csv_seek_right_reader,
+                            )
+                            .map(|r| r.len())
+                            .ok(),
+                        second
+                            .parse_record(
+                                &mut self.csv_seek_left_reader,
+                                &mut self.csv_seek_right_reader,
+                            )
+                            .map(|r| r.len())
+                            .ok(),
+                    );
+                    (
+                        max(first_num_cols, second_num_cols),
+                        [Some(first), Some(second)],
+                    )
+                }
+                (None, Some(first)) | (Some(first), None) => (
                     first
                         .parse_record(
                             &mut self.csv_seek_left_reader,
@@ -98,31 +140,12 @@ impl<R: Read + std::io::Seek> CsvHashComparer<R> {
                         )
                         .map(|c| c.len())
                         .ok(),
-                    second
-                        .parse_record(
-                            &mut self.csv_seek_left_reader,
-                            &mut self.csv_seek_right_reader,
-                        )
-                        .map(|c| c.len())
-                        .ok(),
-                );
-                (
-                    max(first_num_cols, second_num_cols),
-                    [Some(first), Some(second)],
-                )
-            }
-            (None, Some(first)) | (Some(first), None) => (
-                first
-                    .parse_record(
-                        &mut self.csv_seek_left_reader,
-                        &mut self.csv_seek_right_reader,
-                    )
-                    .map(|c| c.len())
-                    .ok(),
-                [Some(first), None],
-            ),
-            (None, None) => (None, [None, None]),
+                    [Some(first), None],
+                ),
+                (None, None) => (None, [None, None]),
+            },
         };
+
         for csv_left_right_parse_result in first_few
             .into_iter()
             .flatten()
@@ -414,6 +437,6 @@ impl<R: Read + std::io::Seek> CsvHashComparer<R> {
                 }),
         );
 
-        Ok(DiffByteRecords::new(diff_records, num_columns))
+        Ok(DiffByteRecords::new(diff_records, headers, num_columns))
     }
 }

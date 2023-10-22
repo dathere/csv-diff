@@ -725,7 +725,11 @@ mod tests {
     fn diff_empty_headers_flag_true_no_diff() -> Result<(), Box<dyn Error>> {
         let csv_left = "";
         let csv_right = "";
-        let expected = DiffByteRecords::new(vec![], None);
+        let expected = DiffByteRecords::new(
+            vec![],
+            (Some(csv::ByteRecord::new()), Some(csv::ByteRecord::new())).into(),
+            Some(0),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -760,7 +764,7 @@ mod tests {
                     .into(),
             )
             .unwrap();
-        let diff_res_expected = DiffByteRecords::new(vec![], None);
+        let diff_res_expected = DiffByteRecords::new(vec![], (None, None).into(), None);
 
         assert_eq!(diff_res_actual, diff_res_expected);
         Ok(())
@@ -772,7 +776,15 @@ mod tests {
         let csv_left = "header1,header2,header3";
         let csv_right = "header1,header2,header3";
 
-        let expected = DiffByteRecords::new(vec![], Some(3));
+        let expected = DiffByteRecords::new(
+            vec![],
+            (
+                Some(Vec::from_iter(csv_left.split(",")).into()),
+                Some(Vec::from_iter(csv_left.split(",")).into()),
+            )
+                .into(),
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -799,7 +811,15 @@ mod tests {
                         header1,header2,header3\n\
                         a,b,c";
 
-        let expected = DiffByteRecords::new(vec![], Some(3));
+        let expected = DiffByteRecords::new(
+            vec![],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -836,7 +856,7 @@ mod tests {
                     .into(),
             )
             .unwrap();
-        let diff_res_expected = DiffByteRecords::new(vec![], Some(3));
+        let diff_res_expected = DiffByteRecords::new(vec![], (None, None).into(), Some(3));
 
         assert_eq!(diff_res_actual, diff_res_expected);
         Ok(())
@@ -862,7 +882,11 @@ mod tests {
                     .into(),
             )
             .unwrap();
-        let diff_res_expected = DiffByteRecords::new(vec![], Some(3));
+        let diff_res_expected = DiffByteRecords::new(
+            vec![],
+            (Some(vec!["header1", "header2", "header3"].into()), None).into(),
+            Some(3),
+        );
 
         assert_eq!(diff_res_actual, diff_res_expected);
         Ok(())
@@ -876,7 +900,15 @@ mod tests {
                         header1,header2,header3";
         let csv_right = "";
 
-        let expected = DiffByteRecords::new(vec![], Some(3));
+        let expected = DiffByteRecords::new(
+            vec![],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(csv::ByteRecord::new()),
+            )
+                .into(),
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -903,7 +935,15 @@ mod tests {
                         header1,header2,header3\n\
                         ༼,౪,༽";
 
-        let expected = DiffByteRecords::new(vec![], Some(3));
+        let expected = DiffByteRecords::new(
+            vec![],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -941,7 +981,11 @@ mod tests {
                     .into(),
             )
             .unwrap();
-        let diff_res_expected = DiffByteRecords::new(vec![], Some(3));
+        let diff_res_expected = DiffByteRecords::new(
+            vec![],
+            (Some(vec!["header1", "header2", "header3"].into()), None).into(),
+            Some(3),
+        );
 
         assert_eq!(diff_res_actual, diff_res_expected);
         Ok(())
@@ -963,6 +1007,11 @@ mod tests {
                 add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["༼", "౪", "༼"]), 2),
                 field_indices: vec![2],
             }],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -996,6 +1045,11 @@ mod tests {
                 csv::ByteRecord::from(vec!["a", "b", "c"]),
                 2,
             ))],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -1040,6 +1094,7 @@ mod tests {
                 csv::ByteRecord::from(vec!["a", "b", "c"]),
                 1,
             ))],
+            (Some(vec!["header1", "header2", "header3"].into()), None).into(),
             Some(3),
         );
 
@@ -1062,6 +1117,11 @@ mod tests {
                 csv::ByteRecord::from(vec!["a", "b", "c"]),
                 2,
             ))],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -1106,6 +1166,7 @@ mod tests {
                 csv::ByteRecord::from(vec!["a", "b", "c"]),
                 1,
             ))],
+            (None, Some(vec!["header1", "header2", "header3"].into())).into(),
             Some(3),
         );
 
@@ -1129,6 +1190,11 @@ mod tests {
                 add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "d"]), 2),
                 field_indices: vec![2],
             }],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -1163,6 +1229,11 @@ mod tests {
                 add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "c", "d"]), 2),
                 field_indices: vec![1, 2],
             }],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -1203,6 +1274,23 @@ mod tests {
                 ),
                 field_indices: vec![1, 2, 3, 4, 5, 6, 7],
             }],
+            (
+                Some(
+                    vec![
+                        "header1", "header2", "header3", "header4", "header5", "header6",
+                        "header7", "header8",
+                    ]
+                    .into(),
+                ),
+                Some(
+                    vec![
+                        "header1", "header2", "header3", "header4", "header5", "header6",
+                        "header7", "header8",
+                    ]
+                    .into(),
+                ),
+            )
+                .into(),
             Some(8),
         );
 
@@ -1233,7 +1321,15 @@ mod tests {
                         a,b,c\n\
                         d,e,f";
 
-        let expected = DiffByteRecords::new(vec![], Some(3));
+        let expected = DiffByteRecords::new(
+            vec![],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1255,7 +1351,15 @@ mod tests {
                         d,e,f\n\
                         a,b,c";
 
-        let expected = DiffByteRecords::new(vec![], Some(3));
+        let expected = DiffByteRecords::new(
+            vec![],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
+            Some(3),
+        );
 
         csv_diff_local_with_sorting(
             Csv::with_reader_seek(csv_left.as_bytes()),
@@ -1290,6 +1394,11 @@ mod tests {
                 csv::ByteRecord::from(vec!["x", "y", "z"]),
                 2,
             ))],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -1326,6 +1435,11 @@ mod tests {
                 csv::ByteRecord::from(vec!["x", "y", "z"]),
                 3,
             ))],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -1362,6 +1476,11 @@ mod tests {
                 csv::ByteRecord::from(vec!["x", "y", "z"]),
                 4,
             ))],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -1398,6 +1517,11 @@ mod tests {
                 csv::ByteRecord::from(vec!["x", "y", "z"]),
                 2,
             ))],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -1434,6 +1558,11 @@ mod tests {
                 csv::ByteRecord::from(vec!["x", "y", "z"]),
                 3,
             ))],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -1470,6 +1599,11 @@ mod tests {
                 csv::ByteRecord::from(vec!["x", "y", "z"]),
                 4,
             ))],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -1508,6 +1642,11 @@ mod tests {
                 add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "x", "c"]), 2),
                 field_indices: vec![1],
             }],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -1547,6 +1686,11 @@ mod tests {
                 add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "x", "c"]), 3),
                 field_indices: vec![1],
             }],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -1585,6 +1729,11 @@ mod tests {
                 add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["d", "x", "f"]), 3),
                 field_indices: vec![1],
             }],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -1624,6 +1773,11 @@ mod tests {
                 add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["d", "x", "f"]), 2),
                 field_indices: vec![1],
             }],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -1662,6 +1816,11 @@ mod tests {
                 add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["x", "x", "z"]), 4),
                 field_indices: vec![1],
             }],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -1701,6 +1860,11 @@ mod tests {
                 add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["x", "x", "z"]), 2),
                 field_indices: vec![1],
             }],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -1745,6 +1909,11 @@ mod tests {
                     3,
                 )),
             ],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -1789,6 +1958,11 @@ mod tests {
                     4,
                 )),
             ],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -1837,6 +2011,11 @@ mod tests {
                     3,
                 )),
             ],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -1886,6 +2065,11 @@ mod tests {
                     3,
                 )),
             ],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -1944,6 +2128,11 @@ mod tests {
                     4,
                 )),
             ],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -1989,6 +2178,11 @@ mod tests {
                     6,
                 )),
             ],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -2030,6 +2224,11 @@ mod tests {
                     4,
                 )),
             ],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -2075,6 +2274,11 @@ mod tests {
                     field_indices: vec![2],
                 },
             ],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -2141,6 +2345,11 @@ mod tests {
                     5,
                 )),
             ],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -2211,6 +2420,11 @@ mod tests {
                 add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "d"]), 2),
                 field_indices: vec![2],
             }],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -2266,6 +2480,11 @@ mod tests {
                     4,
                 )),
             ],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -2466,6 +2685,11 @@ mod tests {
                     4,
                 )),
             ],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 
@@ -2525,6 +2749,11 @@ mod tests {
                     4,
                 )),
             ],
+            (
+                Some(vec!["header1", "header2", "header3"].into()),
+                Some(vec!["header1", "header2", "header3"].into()),
+            )
+                .into(),
             Some(3),
         );
 

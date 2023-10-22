@@ -1,4 +1,5 @@
 use crate::{
+    csv_headers::{Headers, HeadersParsed},
     csv_parse_result::{CsvByteRecordWithHash, CsvLeftRightParseResult, Position, RecordHash},
     csv_parser_hasher::HashMapValue,
     diff_row::*,
@@ -23,12 +24,25 @@ use thiserror::Error;
 #[derive(Debug, PartialEq, Clone)]
 pub struct DiffByteRecords {
     pub(crate) inner: Vec<DiffByteRecord>,
+    headers: Headers,
     num_columns: Option<usize>,
 }
 
 impl DiffByteRecords {
-    pub(crate) fn new(inner: Vec<DiffByteRecord>, num_columns: Option<usize>) -> Self {
-        Self { inner, num_columns }
+    pub(crate) fn new(
+        inner: Vec<DiffByteRecord>,
+        headers: Headers,
+        num_columns: Option<usize>,
+    ) -> Self {
+        Self {
+            inner,
+            headers,
+            num_columns,
+        }
+    }
+
+    pub fn headers(&self) -> &Headers {
+        &self.headers
     }
 
     pub fn num_columns(&self) -> Option<usize> {
@@ -580,10 +594,12 @@ impl DiffByteRecordsIterator {
         self.num_columns
     }
 
-    pub fn try_to_diff_byte_records(self) -> csv::Result<DiffByteRecords> {
+    pub fn try_to_diff_byte_records(mut self) -> csv::Result<DiffByteRecords> {
         let num_cols = self.num_columns();
+        let headers_parsed = std::mem::take(&mut self.headers);
+        let headers: Headers = headers_parsed.try_into()?;
         let diff_records = self.collect::<csv::Result<_>>()?;
-        Ok(DiffByteRecords::new(diff_records, num_cols))
+        Ok(DiffByteRecords::new(diff_records, headers, num_cols))
     }
 }
 
@@ -1010,6 +1026,7 @@ mod tests {
                     4,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1036,6 +1053,7 @@ mod tests {
                     4,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1061,6 +1079,7 @@ mod tests {
                     4,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1077,6 +1096,7 @@ mod tests {
                     3,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1098,6 +1118,7 @@ mod tests {
                     4,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1114,6 +1135,7 @@ mod tests {
                     3,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1136,6 +1158,7 @@ mod tests {
                     4,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1152,6 +1175,7 @@ mod tests {
                     3,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1174,6 +1198,7 @@ mod tests {
                     4,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1190,6 +1215,7 @@ mod tests {
                     3,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1212,6 +1238,7 @@ mod tests {
                     4,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1228,6 +1255,7 @@ mod tests {
                     3,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1250,6 +1278,7 @@ mod tests {
                     5,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1266,6 +1295,7 @@ mod tests {
                     4,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1292,6 +1322,7 @@ mod tests {
                     4,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1312,6 +1343,7 @@ mod tests {
                     3,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1334,6 +1366,7 @@ mod tests {
                     4,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1361,6 +1394,7 @@ mod tests {
                     4,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1388,6 +1422,7 @@ mod tests {
                     4,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1405,6 +1440,7 @@ mod tests {
                     field_indices: vec![],
                 },
             ],
+            Default::default(),
             None,
         );
 
@@ -1427,6 +1463,7 @@ mod tests {
                     4,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1453,6 +1490,7 @@ mod tests {
                     field_indices: vec![],
                 },
             ],
+            Default::default(),
             None,
         );
 
@@ -1470,6 +1508,7 @@ mod tests {
                     4,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1493,6 +1532,7 @@ mod tests {
                     4,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1510,6 +1550,7 @@ mod tests {
                     field_indices: vec![],
                 },
             ],
+            Default::default(),
             None,
         );
 
@@ -1533,6 +1574,7 @@ mod tests {
                     4,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1560,6 +1602,7 @@ mod tests {
                     field_indices: vec![],
                 },
             ],
+            Default::default(),
             None,
         );
 
@@ -1578,6 +1621,7 @@ mod tests {
                     field_indices: vec![],
                 },
             ],
+            Default::default(),
             None,
         );
 
@@ -1602,6 +1646,7 @@ mod tests {
                     field_indices: vec![],
                 },
             ],
+            Default::default(),
             None,
         );
 
@@ -1620,6 +1665,7 @@ mod tests {
                     field_indices: vec![],
                 },
             ],
+            Default::default(),
             None,
         );
 
@@ -1652,6 +1698,7 @@ mod tests {
                     4,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1678,6 +1725,7 @@ mod tests {
                     field_indices: vec![],
                 },
             ],
+            Default::default(),
             None,
         );
 
@@ -1699,6 +1747,7 @@ mod tests {
                     4,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1723,6 +1772,7 @@ mod tests {
                     4,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1751,6 +1801,7 @@ mod tests {
                     4,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1769,6 +1820,7 @@ mod tests {
                     3,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1791,6 +1843,7 @@ mod tests {
                     4,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1810,6 +1863,7 @@ mod tests {
                     3,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1832,6 +1886,7 @@ mod tests {
                     4,
                 )),
             ],
+            Default::default(),
             None,
         );
 
@@ -1852,6 +1907,7 @@ mod tests {
                     3,
                 )),
             ],
+            Default::default(),
             None,
         );
 
