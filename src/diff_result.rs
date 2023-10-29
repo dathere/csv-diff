@@ -476,6 +476,7 @@ impl IntoIterator for DiffByteRecords {
         let num_columns = self.num_columns();
         DiffByteRecordsIntoIterator {
             inner: self.inner.into_iter(),
+            headers: self.headers,
             num_columns,
         }
     }
@@ -484,6 +485,7 @@ impl IntoIterator for DiffByteRecords {
 /// Consuming iterator that can be created from [`DiffByteRecords`](DiffByteRecords)
 pub struct DiffByteRecordsIntoIterator {
     inner: std::vec::IntoIter<DiffByteRecord>,
+    headers: Headers,
     num_columns: Option<usize>,
 }
 
@@ -496,6 +498,10 @@ impl Iterator for DiffByteRecordsIntoIterator {
 }
 
 impl DiffByteRecordsIntoIterator {
+    pub fn headers(&self) -> &Headers {
+        &self.headers
+    }
+
     pub fn num_columns(&self) -> Option<usize> {
         self.num_columns
     }
