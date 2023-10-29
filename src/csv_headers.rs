@@ -30,11 +30,9 @@ impl HeadersParsed {
     pub(crate) fn max_num_cols(&self) -> Option<usize> {
         max(
             self.headers_left()
-                .map(|hl| hl.as_ref().map(|csv| csv.len()).ok())
-                .flatten(),
+                .and_then(|hl| hl.as_ref().map(|csv| csv.len()).ok()),
             self.headers_right()
-                .map(|hr| hr.as_ref().map(|csv| csv.len()).ok())
-                .flatten(),
+                .and_then(|hr| hr.as_ref().map(|csv| csv.len()).ok()),
         )
     }
 }
