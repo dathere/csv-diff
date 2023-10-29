@@ -23,7 +23,7 @@ use thiserror::Error;
 /// See the example on [`CsvByteDiffLocal`](crate::csv_diff::CsvByteDiffLocal) for general usage.
 #[derive(Debug, PartialEq, Clone)]
 pub struct DiffByteRecords {
-    pub(crate) inner: Vec<DiffByteRecord>,
+    inner: Vec<DiffByteRecord>,
     headers: Headers,
     num_columns: Option<usize>,
 }
