@@ -19,12 +19,12 @@ impl HeadersParsed {
         }
     }
 
-    pub fn headers_left(&self) -> Option<&csv::Result<ByteRecord>> {
-        self.headers_left.as_ref()
+    pub fn headers_left(&self) -> Option<Result<&ByteRecord, &csv::Error>> {
+        Some(self.headers_left.as_ref()?.as_ref())
     }
 
-    pub fn headers_right(&self) -> Option<&csv::Result<ByteRecord>> {
-        self.headers_right.as_ref()
+    pub fn headers_right(&self) -> Option<Result<&ByteRecord, &csv::Error>> {
+        Some(self.headers_right.as_ref()?.as_ref())
     }
 
     pub(crate) fn max_num_cols(&self) -> Option<usize> {
