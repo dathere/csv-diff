@@ -313,6 +313,143 @@ mod integration_test {
 
     #[cfg(feature = "rayon-threads")]
     #[test]
+    fn local_diff_result_should_have_max_columns_and_headers() -> Result<(), Box<dyn Error>> {
+        let csv_diff = csv_diff::csv_diff::CsvByteDiffLocal::new()?;
+        let csv_left = "\
+                        header1,header2,header3\n\
+                        a,_,c\n\
+                        c,_,_";
+        let csv_right = "\
+                        header1,header2,header3\n\
+                        a,_,d\n\
+                        b,_,_";
+        let diff_res = csv_diff.diff(
+            Csv::with_reader_seek(Cursor::new(csv_left.as_bytes())),
+            Csv::with_reader_seek(Cursor::new(csv_right.as_bytes())),
+        )?;
+
+        let num_cols_actual = diff_res.num_columns();
+        let num_cols_expected = Some(3);
+
+        assert_eq!(num_cols_actual, num_cols_expected);
+
+        let headers_actual = (
+            diff_res.headers().headers_left(),
+            diff_res.headers().headers_right(),
+        );
+        let r: csv::ByteRecord = vec!["header1", "header2", "header3"].into();
+        let headers_expected = (Some(&r), Some(&r));
+
+        assert_eq!(headers_actual, headers_expected.clone());
+
+        let iter = diff_res.into_iter();
+
+        let num_cols_actual = iter.num_columns();
+        let num_cols_expected = Some(3);
+
+        assert_eq!(num_cols_actual, num_cols_expected);
+
+        let headers_actual = (
+            iter.headers().headers_left(),
+            iter.headers().headers_right(),
+        );
+
+        assert_eq!(headers_actual, headers_expected);
+
+        Ok(())
+    }
+
+    #[cfg(feature = "rayon-threads")]
+    #[test]
+    fn streaming_diff_result_should_have_max_columns_and_headers() -> Result<(), Box<dyn Error>> {
+        let csv_diff = csv_diff::csv_diff::CsvByteDiff::new()?;
+        let csv_left = "\
+                        header1,header2,header3\n\
+                        a,_,c\n\
+                        c,_,_";
+        let csv_right = "\
+                        header1,header2,header3\n\
+                        a,_,d\n\
+                        b,_,_";
+        let diff_res = csv_diff.diff(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+        );
+
+        let num_cols_actual = diff_res.num_columns();
+        let num_cols_expected = Some(3);
+
+        assert_eq!(num_cols_actual, num_cols_expected);
+
+        let r: csv::ByteRecord = vec!["header1", "header2", "header3"].into();
+        let (headers_left_actual, headers_right_actual) = (
+            diff_res.headers().headers_left(),
+            diff_res.headers().headers_right(),
+        );
+        let (headers_left_expected, headers_right_expected) = (r.clone(), r.clone());
+
+        assert_eq!(
+            headers_left_actual
+                .ok_or("No left headers".to_string())?
+                .map_err(|e| e.to_string())?,
+            &headers_left_expected
+        );
+        assert_eq!(
+            headers_right_actual
+                .ok_or("No right headers".to_string())?
+                .map_err(|e| e.to_string())?,
+            &headers_right_expected
+        );
+
+        let iter = diff_res.into_iter();
+
+        let num_cols_actual = iter.num_columns();
+        let num_cols_expected = Some(3);
+
+        assert_eq!(num_cols_actual, num_cols_expected);
+
+        let (headers_left_actual, headers_right_actual) = (
+            iter.headers().headers_left(),
+            iter.headers().headers_right(),
+        );
+
+        let (headers_left_expected, headers_right_expected) = (r.clone(), r.clone());
+
+        assert_eq!(
+            headers_left_actual
+                .ok_or("No left headers".to_string())?
+                .map_err(|e| e.to_string())?,
+            &headers_left_expected
+        );
+        assert_eq!(
+            headers_right_actual
+                .ok_or("No right headers".to_string())?
+                .map_err(|e| e.to_string())?,
+            &headers_right_expected
+        );
+
+        let into_iter = iter.try_to_diff_byte_records()?.into_iter();
+
+        let num_cols_actual = into_iter.num_columns();
+        let num_cols_expected = Some(3);
+
+        assert_eq!(num_cols_actual, num_cols_expected);
+
+        let (headers_left_actual, headers_right_actual) = (
+            into_iter.headers().headers_left(),
+            into_iter.headers().headers_right(),
+        );
+
+        let (headers_left_expected, headers_right_expected) = (Some(&r), Some(&r));
+
+        assert_eq!(headers_left_actual, headers_left_expected);
+        assert_eq!(headers_right_actual, headers_right_expected);
+
+        Ok(())
+    }
+
+    #[cfg(feature = "rayon-threads")]
+    #[test]
     fn streaming_collect_into_diffbyterecords_then_sort_by_columns() -> Result<(), Box<dyn Error>> {
         use csv_diff::diff_result::{ColumnIdx, DiffByteRecords};
 
