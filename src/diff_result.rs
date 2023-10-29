@@ -591,8 +591,9 @@ impl DiffByteRecordsIterator {
 
     /// Return the number of fields a [`DiffByteRecord`] will have that is
     /// yielded by this iterator.
-    /// This returns `None`, if the first record of both the left and right CSV
-    /// couldn't be parsed successfully.
+    /// It produces `None`, if:
+    /// - both CSVs are empty and `has_headers` == `false` or
+    /// - the first record of both the left and right CSV couldn't be parsed successfully
     ///
     /// Note: This produces only one value, because when comparing two CSVs, they
     /// must have the same number of fields for each record.
