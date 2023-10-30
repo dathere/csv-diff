@@ -1,7 +1,8 @@
+use csv::ByteRecord;
 use std::cmp::max;
 
-use csv::ByteRecord;
-
+/// Holds both left and right CSV headers (if present).
+/// The difference to [`Headers`] is that this holds headers that might __not__ have been parsed successfully.
 #[derive(Debug, Default)]
 pub struct HeadersParsed {
     pub(crate) headers_left: Option<csv::Result<ByteRecord>>,
@@ -19,10 +20,16 @@ impl HeadersParsed {
         }
     }
 
+    /// Return the [`Result`] of parsing headers of the left CSV.
+    /// If the CSV has been parsed with [`has_headers(false)`](https://docs.rs/csv/1.3.0/csv/struct.ReaderBuilder.html#method.has_headers),
+    /// this will return `None`.
     pub fn headers_left(&self) -> Option<Result<&ByteRecord, &csv::Error>> {
         Some(self.headers_left.as_ref()?.as_ref())
     }
 
+    /// Return the [`Result`] of parsing headers of the right CSV.
+    /// If the CSV has been parsed with [`has_headers(false)`](https://docs.rs/csv/1.3.0/csv/struct.ReaderBuilder.html#method.has_headers),
+    /// this will return `None`.
     pub fn headers_right(&self) -> Option<Result<&ByteRecord, &csv::Error>> {
         Some(self.headers_right.as_ref()?.as_ref())
     }
@@ -53,6 +60,8 @@ impl
     }
 }
 
+/// Holds both left and right CSV headers (if present).
+/// The difference to [`HeadersParsed`] is that this holds headers (if present) that have been parsed __successfully__.
 #[derive(Debug, Default, PartialEq, Clone)]
 pub struct Headers {
     pub(crate) headers_left: Option<ByteRecord>,
@@ -66,10 +75,16 @@ impl Headers {
         }
     }
 
+    /// Return the successfully parsed headers of the left CSV (if present).
+    /// If the CSV has been parsed with [`has_headers(false)`](https://docs.rs/csv/1.3.0/csv/struct.ReaderBuilder.html#method.has_headers),
+    /// this will return `None`.
     pub fn headers_left(&self) -> Option<&ByteRecord> {
         self.headers_left.as_ref()
     }
 
+    /// Return the successfully parsed headers of the right CSV (if present).
+    /// If the CSV has been parsed with [`has_headers(false)`](https://docs.rs/csv/1.3.0/csv/struct.ReaderBuilder.html#method.has_headers),
+    /// this will return `None`.
     pub fn headers_right(&self) -> Option<&ByteRecord> {
         self.headers_right.as_ref()
     }
