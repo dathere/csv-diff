@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 - None
 
+## 0.1.0 (30. October, 2023)
+This actually marks the first ever _non-alpha/-beta_ release of `csv-diff`.🎉 There are still a lot of things
+that need to be figured out and there __will be breaking changes__ in the future. Maybe see this as:
+This is no longer just a proof of concept.
+
+Note that this release actually has _no breaking changes_ compared to the last release.
+
+### Added
+- Add new method `headers` on [`DiffByteRecordsIterator`](https://docs.rs/csv-diff/0.1.0/csv_diff/diff_result/struct.DiffByteRecordsIterator.html#method.headers), [`DiffByteRecords`](https://docs.rs/csv-diff/0.1.0/csv_diff/diff_result/struct.DiffByteRecords.html#method.headers) and [`DiffByteRecordsIntoIterator`](https://docs.rs/csv-diff/0.1.0/csv_diff/diff_result/struct.DiffByteRecordsIntoIterator.html#method.headers)
+([!26](https://gitlab.com/janriemer/csv-diff/-/merge_requests/26) and [!27](https://gitlab.com/janriemer/csv-diff/-/merge_requests/27)).   
+To make it easier for you to write out the headers after the diff, `csv-diff` now has a `headers` method
+on all `Diff*`-related structs (`DiffByteRecordsIterator`, `DiffByteRecords`, `DiffByteRecordsIntoIterator`), which
+allow you to get at the left and right headers of the compared CSVs (if they have been parsed with `has_headers` flag).
+- Add new method `num_columns` on [`DiffByteRecordsIterator`](https://docs.rs/csv-diff/0.1.0/csv_diff/diff_result/struct.DiffByteRecordsIterator.html#method.num_columns), [`DiffByteRecords`](https://docs.rs/csv-diff/0.1.0/csv_diff/diff_result/struct.DiffByteRecords.html#method.num_columns) and [`DiffByteRecordsIntoIterator`](https://docs.rs/csv-diff/0.1.0/csv_diff/diff_result/struct.DiffByteRecordsIntoIterator.html#method.num_columns)
+([!26](https://gitlab.com/janriemer/csv-diff/-/merge_requests/26)).   
+This makes it possible to get at the number of columns the diff result will have. This is especially useful, if
+your initial CSVs you've compared have no headers, but you want to write out (generic) headers with a number suffix like
+"header_1", "header_2" etc. for your diff result.
+- Add new module [`csv_headers`](https://docs.rs/csv-diff/0.1.0/csv_diff/csv_headers/index.html) with new structs [`Headers`](https://docs.rs/csv-diff/0.1.0/csv_diff/csv_headers/struct.Headers.html) and [`HeadersParsed`](https://docs.rs/csv-diff/0.1.0/csv_diff/csv_headers/struct.HeadersParsed.html).   
+These get used by new `headers` methods on `Diff*`-related structs (see above) ([!26](https://gitlab.com/janriemer/csv-diff/-/merge_requests/26) and [!27](https://gitlab.com/janriemer/csv-diff/-/merge_requests/27)).
+### Changed
+- Change MSRV to 1.65 and add `rust-version` field in `Cargo.toml` ([!26](https://gitlab.com/janriemer/csv-diff/-/merge_requests/26)).
+
+### Fixed
+- None
+
 ## 0.1.0-beta.4 (26. February, 2023)
 
 ### Changed
