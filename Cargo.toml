@@ -14,7 +14,7 @@ keywords = ["csv", "csv-diff", "diff", "difference", "compare"]
 categories = ["encoding", "parser-implementations"]
 
 [badges]
-maintenance = { status = "experimental" }
+maintenance = { status = "passively-maintained" }
 
 [dependencies]
 csv = "1.3"
