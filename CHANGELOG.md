@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 - None
 
+## 0.1.1 (19. January, 2025)
+
+### Changed
+- Change MSRV to 1.66 (https://gitlab.com/janriemer/csv-diff/-/merge_requests/31).
+
+### Fixed
+- Fix sort order of interleaved `DiffByteRecord::Modify` records (https://gitlab.com/janriemer/csv-diff/-/merge_requests/31).
+
 ## 0.1.0 (30. October, 2023)
 This actually marks the first ever _non-alpha/-beta_ release of `csv-diff`.🎉 There are still a lot of things
 that need to be figured out and there __will be breaking changes__ in the future. Maybe see this as:

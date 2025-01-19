@@ -1,10 +1,10 @@
 [package]
 name = "csv-diff"
-version = "0.1.0"
+version = "0.1.1"
 authors = ["Jan Riemer <janriemer@tutanota.de>"]
 description = "Compare two CSVs - with ludicrous speed 🚀."
 edition = "2021"
-rust-version = "1.65"
+rust-version = "1.66"
 documentation = "https://docs.rs/csv-diff"
 readme = "README.md"
 repository = "https://gitlab.com/janriemer/csv-diff"
