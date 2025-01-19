@@ -115,7 +115,9 @@ impl DiffByteRecords {
                     &for_deleted_b
                 } else {
                     &for_added_b
-                }),
+                })
+                .then(for_deleted_a.cmp(&for_deleted_b))
+                .then(for_added_a.cmp(&for_added_b)),
             })
     }
 
@@ -1018,6 +1020,274 @@ mod tests {
     use std::error::Error;
 
     use super::DiffByteRecords;
+
+    #[test]
+    fn sort_by_line_delete_then_add_already_sorted() -> Result<(), Box<dyn Error>> {
+        let mut diff_records = DiffByteRecords::new(
+            vec![
+                DiffByteRecord::Delete(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["_", "_", "_"]),
+                    3,
+                )),
+                DiffByteRecord::Add(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["_", "_", "_"]),
+                    4,
+                )),
+            ],
+            Default::default(),
+            None,
+        );
+
+        let expected = diff_records.clone();
+
+        diff_records.sort_by_line();
+
+        assert_eq!(diff_records, expected);
+
+        Ok(())
+    }
+
+    #[test]
+    fn sort_by_line_delete_then_add_not_sorted() -> Result<(), Box<dyn Error>> {
+        let mut diff_records = DiffByteRecords::new(
+            vec![
+                DiffByteRecord::Add(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["_", "_", "_"]),
+                    4,
+                )),
+                DiffByteRecord::Delete(ByteRecordLineInfo::new(
+                    csv::ByteRecord::from(vec!["_", "_", "_"]),
+                    3,
+                )),
+            ],
+            Default::default(),
+            None,
+        );
+
+        let expected = vec![
+            DiffByteRecord::Delete(ByteRecordLineInfo::new(
+                csv::ByteRecord::from(vec!["_", "_", "_"]),
+                3,
+            )),
+            DiffByteRecord::Add(ByteRecordLineInfo::new(
+                csv::ByteRecord::from(vec!["_", "_", "_"]),
+                4,
+            )),
+        ];
+
+        diff_records.sort_by_line();
+
+        assert_eq!(diff_records.as_slice(), expected);
+
+        Ok(())
+    }
+
+    #[test]
+    fn sort_by_line_modify_not_sorted_simple_one_sided() -> Result<(), Box<dyn Error>> {
+        let mut diff_records = DiffByteRecords::new(
+            vec![
+                DiffByteRecord::Modify {
+                    delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 6),
+                    add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 6),
+                    field_indices: vec![],
+                },
+                DiffByteRecord::Modify {
+                    delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 5),
+                    add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 5),
+                    field_indices: vec![],
+                },
+            ],
+            Default::default(),
+            None,
+        );
+
+        let expected = vec![
+            DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 5),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 5),
+                field_indices: vec![],
+            },
+            DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 6),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 6),
+                field_indices: vec![],
+            },
+        ];
+
+        diff_records.sort_by_line();
+
+        assert_eq!(diff_records.as_slice(), expected);
+
+        Ok(())
+    }
+
+    #[test]
+    fn sort_by_line_modify_lines_equal_on_opposite_side_prefer_smaller_delete_side_first(
+    ) -> Result<(), Box<dyn Error>> {
+        let mut diff_records = DiffByteRecords::new(
+            vec![
+                DiffByteRecord::Modify {
+                    delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 6),
+                    add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 5),
+                    field_indices: vec![],
+                },
+                DiffByteRecord::Modify {
+                    delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 5),
+                    add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 6),
+                    field_indices: vec![],
+                },
+            ],
+            Default::default(),
+            None,
+        );
+
+        let expected = vec![
+            DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 5),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 6),
+                field_indices: vec![],
+            },
+            DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 6),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 5),
+                field_indices: vec![],
+            },
+        ];
+
+        diff_records.sort_by_line();
+
+        assert_eq!(diff_records.as_slice(), expected);
+
+        Ok(())
+    }
+
+    #[test]
+    fn sort_by_line_modify_sum_lines_equal_minimum_on_add_side_prefer_smaller_add_side_first(
+    ) -> Result<(), Box<dyn Error>> {
+        let mut diff_records = DiffByteRecords::new(
+            vec![
+                DiffByteRecord::Modify {
+                    delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 1),
+                    add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 4),
+                    field_indices: vec![],
+                },
+                DiffByteRecord::Modify {
+                    delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 5),
+                    add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 0),
+                    field_indices: vec![],
+                },
+            ],
+            Default::default(),
+            None,
+        );
+
+        let expected = vec![
+            DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 5),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 0),
+                field_indices: vec![],
+            },
+            DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 1),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 4),
+                field_indices: vec![],
+            },
+        ];
+
+        diff_records.sort_by_line();
+
+        assert_eq!(diff_records.as_slice(), expected);
+
+        Ok(())
+    }
+
+    #[test]
+    fn sort_by_line_modify_not_sort_by_sum_lines_but_by_smallest() -> Result<(), Box<dyn Error>> {
+        let mut diff_records = DiffByteRecords::new(
+            vec![
+                DiffByteRecord::Modify {
+                    delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 1),
+                    add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 3),
+                    field_indices: vec![],
+                },
+                DiffByteRecord::Modify {
+                    delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 5),
+                    add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 0),
+                    field_indices: vec![],
+                },
+            ],
+            Default::default(),
+            None,
+        );
+
+        let expected = vec![
+            DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 5),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 0),
+                field_indices: vec![],
+            },
+            DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 1),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 3),
+                field_indices: vec![],
+            },
+        ];
+
+        diff_records.sort_by_line();
+
+        assert_eq!(diff_records.as_slice(), expected);
+
+        Ok(())
+    }
+
+    #[test]
+    fn sort_by_line_modify_complex_interleaved() -> Result<(), Box<dyn Error>> {
+        let mut diff_records = DiffByteRecords::new(
+            vec![
+                DiffByteRecord::Modify {
+                    delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 8),
+                    add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 6),
+                    field_indices: vec![],
+                },
+                DiffByteRecord::Modify {
+                    delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 6),
+                    add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 7),
+                    field_indices: vec![],
+                },
+                DiffByteRecord::Modify {
+                    delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 7),
+                    add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 8),
+                    field_indices: vec![],
+                },
+            ],
+            Default::default(),
+            None,
+        );
+
+        let expected = vec![
+            DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 6),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 7),
+                field_indices: vec![],
+            },
+            DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 8),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 6),
+                field_indices: vec![],
+            },
+            DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 7),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["_", "_", "_"]), 8),
+                field_indices: vec![],
+            },
+        ];
+
+        diff_records.sort_by_line();
+
+        assert_eq!(diff_records.as_slice(), expected);
+
+        Ok(())
+    }
 
     #[test]
     fn sort_by_col_selection_of_cols_is_empty_order_does_not_change() -> Result<(), Box<dyn Error>>
