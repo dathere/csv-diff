@@ -66,14 +66,14 @@ impl DiffByteRecords {
                 (
                     LineNum::OneSide(line_num_a),
                     LineNum::BothSides {
-                        for_deleted,
-                        for_added,
+                        for_deleted: modify_line_del,
+                        for_added: modify_line_add,
                     },
                 ) => line_num_a
-                    .cmp(if for_deleted < for_added {
-                        &for_deleted
+                    .cmp(if modify_line_del < modify_line_add {
+                        &modify_line_del
                     } else {
-                        &for_added
+                        &modify_line_add
                     })
                     .then(if matches!(a, DiffByteRecord::Delete(..)) {
                         Ordering::Less
@@ -82,14 +82,14 @@ impl DiffByteRecords {
                     }),
                 (
                     LineNum::BothSides {
-                        for_deleted,
-                        for_added,
+                        for_deleted: modify_line_del,
+                        for_added: modify_line_add,
                     },
                     LineNum::OneSide(line_num_b),
-                ) => if for_deleted < for_added {
-                    &for_deleted
+                ) => if modify_line_del < modify_line_add {
+                    &modify_line_del
                 } else {
-                    &for_added
+                    &modify_line_add
                 }
                 .cmp(&line_num_b)
                 .then(if matches!(b, DiffByteRecord::Add(..)) {
@@ -99,25 +99,25 @@ impl DiffByteRecords {
                 }),
                 (
                     LineNum::BothSides {
-                        for_deleted: for_deleted_a,
-                        for_added: for_added_a,
+                        for_deleted: modify_line_del_a,
+                        for_added: modify_line_add_a,
                     },
                     LineNum::BothSides {
-                        for_deleted: for_deleted_b,
-                        for_added: for_added_b,
+                        for_deleted: modify_line_del_b,
+                        for_added: modify_line_add_b,
                     },
-                ) => if for_deleted_a < for_added_a {
-                    &for_deleted_a
+                ) => if modify_line_del_a < modify_line_add_a {
+                    &modify_line_del_a
                 } else {
-                    &for_added_a
+                    &modify_line_add_a
                 }
-                .cmp(if for_deleted_b < for_added_b {
-                    &for_deleted_b
+                .cmp(if modify_line_del_b < modify_line_add_b {
+                    &modify_line_del_b
                 } else {
-                    &for_added_b
+                    &modify_line_add_b
                 })
-                .then(for_deleted_a.cmp(&for_deleted_b))
-                .then(for_added_a.cmp(&for_added_b)),
+                .then(modify_line_del_a.cmp(&modify_line_del_b))
+                .then(modify_line_add_a.cmp(&modify_line_add_b)),
             })
     }
 
