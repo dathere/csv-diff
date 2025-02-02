@@ -54,71 +54,7 @@ impl DiffByteRecords {
     /// Note that comparison is done in parallel. Therefore, __without calling this method__, the resulting `DiffByteRecord`s are out of order
     /// after the comparison (with regard to their line in the original CSV).
     pub fn sort_by_line(&mut self) {
-        self.inner
-            .sort_by(|a, b| match (a.line_num(), b.line_num()) {
-                (LineNum::OneSide(line_num_a), LineNum::OneSide(line_num_b)) => line_num_a
-                    .cmp(&line_num_b)
-                    .then(if matches!(a, DiffByteRecord::Delete(..)) {
-                        Ordering::Less
-                    } else {
-                        Ordering::Greater
-                    }),
-                (
-                    LineNum::OneSide(line_num_a),
-                    LineNum::BothSides {
-                        for_deleted: modify_line_del,
-                        for_added: modify_line_add,
-                    },
-                ) => line_num_a
-                    .cmp(if modify_line_del < modify_line_add {
-                        &modify_line_del
-                    } else {
-                        &modify_line_add
-                    })
-                    .then(if matches!(a, DiffByteRecord::Delete(..)) {
-                        Ordering::Less
-                    } else {
-                        Ordering::Greater
-                    }),
-                (
-                    LineNum::BothSides {
-                        for_deleted: modify_line_del,
-                        for_added: modify_line_add,
-                    },
-                    LineNum::OneSide(line_num_b),
-                ) => if modify_line_del < modify_line_add {
-                    &modify_line_del
-                } else {
-                    &modify_line_add
-                }
-                .cmp(&line_num_b)
-                .then(if matches!(b, DiffByteRecord::Add(..)) {
-                    Ordering::Less
-                } else {
-                    Ordering::Greater
-                }),
-                (
-                    LineNum::BothSides {
-                        for_deleted: modify_line_del_a,
-                        for_added: modify_line_add_a,
-                    },
-                    LineNum::BothSides {
-                        for_deleted: modify_line_del_b,
-                        for_added: modify_line_add_b,
-                    },
-                ) => if modify_line_del_a < modify_line_add_a {
-                    &modify_line_del_a
-                } else {
-                    &modify_line_add_a
-                }
-                .cmp(if modify_line_del_b < modify_line_add_b {
-                    &modify_line_del_b
-                } else {
-                    &modify_line_add_b
-                })
-                .then(modify_line_del_a.cmp(&modify_line_del_b))
-                .then(modify_line_add_a.cmp(&modify_line_add_b)),
-            })
+        self.inner.sort_by(DiffByteRecord::cmp_by_line)
     }
 
     // TODO: in the future, we might want to have something like Result<(), Vec<ColumnIdxError>> as a return value,
