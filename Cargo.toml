@@ -32,6 +32,9 @@ criterion = "0.3"
 utils = { path = "benches/utils" }
 scoped-pool = "1"
 
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
+
 [features]
 default = ["rayon-threads"]
 rayon-threads = ["rayon", "mown"]
