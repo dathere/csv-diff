@@ -9,6 +9,7 @@ stages:
 
 variables:
     CARGO_HOME: "$CI_PROJECT_DIR/.cargo"
+    KANI_HOME: "$CI_PROJECT_DIR/.kani"
 
 cache:
   paths:
@@ -28,25 +29,19 @@ cache:
     # - PATH=.cargo/bin:$PATH
     # - 'which cargo-tarpaulin || cargo install cargo-tarpaulin --version "$CARGO_TARPAULIN_VERSION"'
 
-
-# Optional: Pick zero or more services to be used on all builds.
-# Only needed when using a docker container to run your tests in.
-# Check out: http://docs.gitlab.com/ee/ci/docker/using_docker_images.html#what-is-a-service
-# services:
-#   - mysql:latest
-#   - redis:latest
-#   - postgres:latest
-
-# Optional: Install a C compiler, cmake and git into the container.
-# You will often need this when you (or any of your dependencies) depends on C code.
-# before_script:
-#   - apt-get update -yqq
-#   - apt-get install -yqq --no-install-recommends build-essential
-
 # Use cargo to test the project
 test:cargo:
   script:
-    - rustc --version && cargo --version && #cargo tarpaulin --version # Print version info for debugging
+    - rustc --version && cargo --version #&& cargo tarpaulin --version # Print version info for debugging
     #- cargo tarpaulin -v  tarpaulin has a bug, where it segfaults in ci; for now we disable it
     - cargo test -v # testing default features
     - cargo test --features crossbeam-threads --no-default-features -v # testing optional features
+
+test:kani:
+  # kani requires rust-nightly
+  image: rustlang/rust:nightly
+  script:
+    - curl --proto '=https' --tlsv1.2 --retry 10 --retry-connrefused -fsSL "https://sh.rustup.rs" | sh -s -- --default-toolchain none -y
+    - cargo install --locked kani-verifier
+    - cargo kani setup
+    - cargo kani
