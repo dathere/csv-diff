@@ -780,87 +780,65 @@ impl Iterator for DiffByteRecordsIterator {
             .csv_records_left_map_iter
             .get_or_insert(std::mem::take(&mut self.csv_records_left_map).into_iter());
 
-        let mut iter_left_map =
+        let iter_left_map =
             iter_left_map.skip_while(|(_, v)| matches!(v, HashMapValue::Equal(_, _)));
-        match iter_left_map.next() {
-            Some((_, HashMapValue::Initial(_hash, byte_record))) => {
-                let line = byte_record.position().expect("a record position").line();
-                return Some(Ok(DiffByteRecord::Delete(ByteRecordLineInfo::new(
-                    byte_record,
-                    line,
-                ))));
-            }
-            Some((_, HashMapValue::Modified(left_byte_record, right_byte_record))) => {
-                let fields_modified = left_byte_record
-                    .iter()
-                    .enumerate()
-                    .zip(right_byte_record.iter())
-                    .fold(Vec::new(), |mut acc, ((idx, field_left), field_right)| {
-                        if field_left != field_right {
-                            acc.push(idx);
-                        }
-                        acc
-                    });
-                let left_byte_record_line = left_byte_record
-                    .position()
-                    .expect("a record position")
-                    .line();
-                let right_byte_record_line = right_byte_record
-                    .position()
-                    .expect("a record position")
-                    .line();
-                return Some(Ok(DiffByteRecord::Modify {
-                    add: ByteRecordLineInfo::new(right_byte_record, right_byte_record_line),
-                    delete: ByteRecordLineInfo::new(left_byte_record, left_byte_record_line),
-                    field_indices: fields_modified,
-                }));
-            }
-            _ => (),
+        if let Some(value) = get_next_diff(iter_left_map, DiffByteRecord::Delete) {
+            return value;
         }
 
         let iter_right_map = self
             .csv_records_right_map_iter
             .get_or_insert(std::mem::take(&mut self.csv_records_right_map).into_iter());
 
-        let mut iter_right_map =
+        let iter_right_map =
             iter_right_map.skip_while(|(_, v)| matches!(v, HashMapValue::Equal(_, _)));
-        match iter_right_map.next() {
-            Some((_, HashMapValue::Initial(_hash, byte_record))) => {
-                let line = byte_record.position().expect("a record position").line();
-                return Some(Ok(DiffByteRecord::Add(ByteRecordLineInfo::new(
-                    byte_record,
-                    line,
-                ))));
-            }
-            Some((_, HashMapValue::Modified(left_byte_record, right_byte_record))) => {
-                let fields_modified = left_byte_record
-                    .iter()
-                    .enumerate()
-                    .zip(right_byte_record.iter())
-                    .fold(Vec::new(), |mut acc, ((idx, field_left), field_right)| {
-                        if field_left != field_right {
-                            acc.push(idx);
-                        }
-                        acc
-                    });
-                let left_byte_record_line = left_byte_record
-                    .position()
-                    .expect("a record position")
-                    .line();
-                let right_byte_record_line = right_byte_record
-                    .position()
-                    .expect("a record position")
-                    .line();
-                return Some(Ok(DiffByteRecord::Modify {
-                    add: ByteRecordLineInfo::new(right_byte_record, right_byte_record_line),
-                    delete: ByteRecordLineInfo::new(left_byte_record, left_byte_record_line),
-                    field_indices: fields_modified,
-                }));
-            }
-            _ => (),
+        if let Some(value) = get_next_diff(iter_right_map, DiffByteRecord::Add) {
+            return value;
         }
         None
     }
+}
+
+#[inline]
+fn get_next_diff<I: Iterator<Item = (u128, HashMapValue<csv::ByteRecord>)>>(
+    mut iter_map: I,
+    diff_byte_record_add_or_delete: fn(ByteRecordLineInfo) -> DiffByteRecord,
+) -> Option<Option<Result<DiffByteRecord, csv::Error>>> {
+    match iter_map.next() {
+        Some((_, HashMapValue::Initial(_hash, byte_record))) => {
+            let line = byte_record.position().expect("a record position").line();
+            return Some(Some(Ok(diff_byte_record_add_or_delete(
+                ByteRecordLineInfo::new(byte_record, line),
+            ))));
+        }
+        Some((_, HashMapValue::Modified(left_byte_record, right_byte_record))) => {
+            let fields_modified = left_byte_record
+                .iter()
+                .enumerate()
+                .zip(right_byte_record.iter())
+                .fold(Vec::new(), |mut acc, ((idx, field_left), field_right)| {
+                    if field_left != field_right {
+                        acc.push(idx);
+                    }
+                    acc
+                });
+            let left_byte_record_line = left_byte_record
+                .position()
+                .expect("a record position")
+                .line();
+            let right_byte_record_line = right_byte_record
+                .position()
+                .expect("a record position")
+                .line();
+            return Some(Some(Ok(DiffByteRecord::Modify {
+                add: ByteRecordLineInfo::new(right_byte_record, right_byte_record_line),
+                delete: ByteRecordLineInfo::new(left_byte_record, left_byte_record_line),
+                field_indices: fields_modified,
+            })));
+        }
+        _ => (),
+    }
+    None
 }
 
 pub(crate) struct DiffByteRecordFirstRow {
