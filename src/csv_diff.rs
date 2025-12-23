@@ -119,7 +119,7 @@ where
 
         let (sender_csv_recycle, receiver_csv_recycle) = unbounded();
 
-        let hts = self.hash_task_spawner.take().take();
+        let hts = self.hash_task_spawner.take();
 
         let (csv_reader_left, csv_reader_right) =
             (csv_left.csv_reader_mut(), csv_right.csv_reader_mut());
@@ -266,7 +266,7 @@ impl CsvByteDiffBuilder<CsvHashTaskSpawnerRayon> {
         Self {
             primary_key_columns: std::iter::once(0).collect(),
             hash_task_spawner: None,
-            _phantom: PhantomData::default(),
+            _phantom: PhantomData,
         }
     }
 
@@ -466,7 +466,7 @@ impl<'tp> CsvByteDiffLocalBuilder<'tp, CsvHashTaskSpawnerLocalRayon<'tp>> {
         Self {
             primary_key_columns: std::iter::once(0).collect(),
             hash_task_spawner: None,
-            _phantom: PhantomData::default(),
+            _phantom: PhantomData,
         }
     }
 

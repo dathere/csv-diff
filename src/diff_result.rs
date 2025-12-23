@@ -72,11 +72,11 @@ impl DiffByteRecords {
                     .find_map(|col_idx| {
                         match (add_l, add_r)
                             .cmp_by_col(col_idx)
-                            .map(|ord| (!ord.is_eq()).then(|| ord))
+                            .map(|ord| (!ord.is_eq()).then_some(ord))
                         {
                             Ok(ord) => ord,
                             Err(e) => {
-                                if !error_maybe.is_err() {
+                                if error_maybe.is_ok() {
                                     error_maybe = Err(e);
                                 }
                                 None
@@ -99,12 +99,12 @@ impl DiffByteRecords {
                             .and_then(|ord| match ord {
                                 Ordering::Equal => (left, mod_add)
                                     .cmp_by_col(col_idx)
-                                    .map(|ord| (!ord.is_eq()).then(|| ord)),
+                                    .map(|ord| (!ord.is_eq()).then_some(ord)),
                                 _ => Ok(Some(ord)),
                             }) {
                             Ok(ord) => ord,
                             Err(e) => {
-                                if !error_maybe.is_err() {
+                                if error_maybe.is_ok() {
                                     error_maybe = Err(e);
                                 }
                                 None
@@ -118,11 +118,11 @@ impl DiffByteRecords {
                     .find_map(|col_idx| {
                         match (add, del)
                             .cmp_by_col(col_idx)
-                            .map(|ord| (!ord.is_eq()).then(|| ord))
+                            .map(|ord| (!ord.is_eq()).then_some(ord))
                         {
                             Ok(ord) => ord,
                             Err(e) => {
-                                if !error_maybe.is_err() {
+                                if error_maybe.is_ok() {
                                     error_maybe = Err(e);
                                 }
                                 None
@@ -146,12 +146,12 @@ impl DiffByteRecords {
                             .and_then(|ord| match ord {
                                 Ordering::Equal => (mod_add, add)
                                     .cmp_by_col(col_idx)
-                                    .map(|ord| (!ord.is_eq()).then(|| ord)),
+                                    .map(|ord| (!ord.is_eq()).then_some(ord)),
                                 _ => Ok(Some(ord)),
                             }) {
                             Ok(ord) => ord,
                             Err(e) => {
-                                if !error_maybe.is_err() {
+                                if error_maybe.is_ok() {
                                     error_maybe = Err(e);
                                 }
                                 None
@@ -179,12 +179,12 @@ impl DiffByteRecords {
                             .and_then(|ord| match ord {
                                 Ordering::Equal => (add_l, add_r)
                                     .cmp_by_col(col_idx)
-                                    .map(|ord| (!ord.is_eq()).then(|| ord)),
+                                    .map(|ord| (!ord.is_eq()).then_some(ord)),
                                 _ => Ok(Some(ord)),
                             }) {
                             Ok(ord) => ord,
                             Err(e) => {
-                                if !error_maybe.is_err() {
+                                if error_maybe.is_ok() {
                                     error_maybe = Err(e);
                                 }
                                 None
@@ -207,12 +207,12 @@ impl DiffByteRecords {
                             .and_then(|ord| match ord {
                                 Ordering::Equal => (mod_add, del)
                                     .cmp_by_col(col_idx)
-                                    .map(|ord| (!ord.is_eq()).then(|| ord)),
+                                    .map(|ord| (!ord.is_eq()).then_some(ord)),
                                 _ => Ok(Some(ord)),
                             }) {
                             Ok(ord) => ord,
                             Err(e) => {
-                                if !error_maybe.is_err() {
+                                if error_maybe.is_ok() {
                                     error_maybe = Err(e);
                                 }
                                 None
@@ -226,11 +226,11 @@ impl DiffByteRecords {
                     .find_map(|col_idx| {
                         match (del, add)
                             .cmp_by_col(col_idx)
-                            .map(|ord| (!ord.is_eq()).then(|| ord))
+                            .map(|ord| (!ord.is_eq()).then_some(ord))
                         {
                             Ok(ord) => ord,
                             Err(e) => {
-                                if !error_maybe.is_err() {
+                                if error_maybe.is_ok() {
                                     error_maybe = Err(e);
                                 }
                                 None
@@ -254,12 +254,12 @@ impl DiffByteRecords {
                             .and_then(|ord| match ord {
                                 Ordering::Equal => (del, mod_add)
                                     .cmp_by_col(col_idx)
-                                    .map(|ord| (!ord.is_eq()).then(|| ord)),
+                                    .map(|ord| (!ord.is_eq()).then_some(ord)),
                                 _ => Ok(Some(ord)),
                             }) {
                             Ok(ord) => ord,
                             Err(e) => {
-                                if !error_maybe.is_err() {
+                                if error_maybe.is_ok() {
                                     error_maybe = Err(e);
                                 }
                                 None
@@ -273,11 +273,11 @@ impl DiffByteRecords {
                     .find_map(|col_idx| {
                         match (del_l, del_r)
                             .cmp_by_col(col_idx)
-                            .map(|ord| (!ord.is_eq()).then(|| ord))
+                            .map(|ord| (!ord.is_eq()).then_some(ord))
                         {
                             Ok(ord) => ord,
                             Err(e) => {
-                                if !error_maybe.is_err() {
+                                if error_maybe.is_ok() {
                                     error_maybe = Err(e);
                                 }
                                 None
@@ -326,7 +326,7 @@ impl DiffByteRecords {
     "##
     )]
     pub fn as_slice(&self) -> &[DiffByteRecord] {
-        &self.inner.as_slice()
+        self.inner.as_slice()
     }
 
     /// Return an iterator over the `DiffByteRecord`s.
@@ -461,7 +461,7 @@ impl MaxCapacityThreshold {
                 10,
                 (current_line / 100)
                     .try_into()
-                    .unwrap_or(usize::max_value()),
+                    .unwrap_or(usize::MAX),
             );
         }
     }
@@ -489,8 +489,6 @@ pub struct DiffByteRecordsIterator {
     csv_records_left_map_iter: Option<IntoIter<u128, HashMapValue<csv::ByteRecord>>>,
     csv_records_right_map: CsvByteRecordValueMap,
     csv_records_right_map_iter: Option<IntoIter<u128, HashMapValue<csv::ByteRecord>>>,
-    intermediate_left_map: CsvByteRecordValueMap,
-    intermediate_right_map: CsvByteRecordValueMap,
     max_capacity_left_map: MaxCapacityThreshold,
     max_capacity_right_map: MaxCapacityThreshold,
     sender_csv_records_recycle: Sender<csv::ByteRecord>,
@@ -515,8 +513,6 @@ impl DiffByteRecordsIterator {
             csv_records_left_map_iter: None,
             csv_records_right_map: HashMap::new(),
             csv_records_right_map_iter: None,
-            intermediate_left_map: HashMap::new(),
-            intermediate_right_map: HashMap::new(),
             max_capacity_left_map: MaxCapacityThreshold(10),
             max_capacity_right_map: MaxCapacityThreshold(10),
             sender_csv_records_recycle,
@@ -596,7 +592,10 @@ impl Iterator for DiffByteRecordsIterator {
                         && byte_record_left_line % self.max_capacity_right_map.value() as u64 == 0
                     {
                         self.max_capacity_right_map.calc_new(byte_record_left_line);
-                        for (k, v) in self.csv_records_right_map.drain() {
+                        for (_k, v) in self
+                            .csv_records_right_map
+                            .extract_if(|_k, v| !matches!(v, HashMapValue::Initial(..)))
+                        {
                             match v {
                                 HashMapValue::Equal(byte_record_left, byte_record_right) => {
                                     // can be recycled, so we send it upstream;
@@ -605,10 +604,6 @@ impl Iterator for DiffByteRecordsIterator {
                                     // because upstream has finished it's work)
                                     let _ = self.sender_csv_records_recycle.send(byte_record_left);
                                     let _ = self.sender_csv_records_recycle.send(byte_record_right);
-                                }
-                                HashMapValue::Initial(_hash, ref _byte_record) => {
-                                    // put it back, because we don't know what to do with this value yet
-                                    self.intermediate_right_map.insert(k, v);
                                 }
                                 HashMapValue::Modified(left_byte_record, right_byte_record) => {
                                     let fields_modified = left_byte_record
@@ -646,12 +641,11 @@ impl Iterator for DiffByteRecordsIterator {
                                         field_indices: fields_modified,
                                     }));
                                 }
+                                HashMapValue::Initial(..) => {
+                                    unreachable!("reached a hashmap value that shouldn't be there")
+                                }
                             }
                         }
-                        std::mem::swap(
-                            &mut self.intermediate_right_map,
-                            &mut self.csv_records_right_map,
-                        );
                         if !self.buf.is_empty() {
                             break;
                         }
@@ -703,7 +697,10 @@ impl Iterator for DiffByteRecordsIterator {
                         && byte_record_right_line % self.max_capacity_left_map.value() as u64 == 0
                     {
                         self.max_capacity_left_map.calc_new(byte_record_right_line);
-                        for (k, v) in self.csv_records_left_map.drain() {
+                        for (_k, v) in self
+                            .csv_records_left_map
+                            .extract_if(|_k, v| !matches!(v, HashMapValue::Initial(..)))
+                        {
                             match v {
                                 HashMapValue::Equal(byte_record_left, byte_record_right) => {
                                     // can be recycled, so we send it upstream;
@@ -712,10 +709,6 @@ impl Iterator for DiffByteRecordsIterator {
                                     // because upstream has finished it's work)
                                     let _ = self.sender_csv_records_recycle.send(byte_record_left);
                                     let _ = self.sender_csv_records_recycle.send(byte_record_right);
-                                }
-                                HashMapValue::Initial(_hash, ref _byte_record) => {
-                                    // put it back, because we don't know what to do with this value yet
-                                    self.intermediate_left_map.insert(k, v);
                                 }
                                 HashMapValue::Modified(left_byte_record, right_byte_record) => {
                                     let fields_modified = left_byte_record
@@ -751,12 +744,11 @@ impl Iterator for DiffByteRecordsIterator {
                                         field_indices: fields_modified,
                                     }));
                                 }
+                                HashMapValue::Initial(..) => {
+                                    unreachable!("reached a hashmap value that shouldn't be there")
+                                }
                             }
                         }
-                        std::mem::swap(
-                            &mut self.intermediate_left_map,
-                            &mut self.csv_records_left_map,
-                        );
                         if !self.buf.is_empty() {
                             break;
                         }
@@ -780,87 +772,65 @@ impl Iterator for DiffByteRecordsIterator {
             .csv_records_left_map_iter
             .get_or_insert(std::mem::take(&mut self.csv_records_left_map).into_iter());
 
-        let mut iter_left_map =
+        let iter_left_map =
             iter_left_map.skip_while(|(_, v)| matches!(v, HashMapValue::Equal(_, _)));
-        match iter_left_map.next() {
-            Some((_, HashMapValue::Initial(_hash, byte_record))) => {
-                let line = byte_record.position().expect("a record position").line();
-                return Some(Ok(DiffByteRecord::Delete(ByteRecordLineInfo::new(
-                    byte_record,
-                    line,
-                ))));
-            }
-            Some((_, HashMapValue::Modified(left_byte_record, right_byte_record))) => {
-                let fields_modified = left_byte_record
-                    .iter()
-                    .enumerate()
-                    .zip(right_byte_record.iter())
-                    .fold(Vec::new(), |mut acc, ((idx, field_left), field_right)| {
-                        if field_left != field_right {
-                            acc.push(idx);
-                        }
-                        acc
-                    });
-                let left_byte_record_line = left_byte_record
-                    .position()
-                    .expect("a record position")
-                    .line();
-                let right_byte_record_line = right_byte_record
-                    .position()
-                    .expect("a record position")
-                    .line();
-                return Some(Ok(DiffByteRecord::Modify {
-                    add: ByteRecordLineInfo::new(right_byte_record, right_byte_record_line),
-                    delete: ByteRecordLineInfo::new(left_byte_record, left_byte_record_line),
-                    field_indices: fields_modified,
-                }));
-            }
-            _ => (),
+        if let Some(value) = get_next_diff(iter_left_map, DiffByteRecord::Delete) {
+            return value;
         }
 
         let iter_right_map = self
             .csv_records_right_map_iter
             .get_or_insert(std::mem::take(&mut self.csv_records_right_map).into_iter());
 
-        let mut iter_right_map =
+        let iter_right_map =
             iter_right_map.skip_while(|(_, v)| matches!(v, HashMapValue::Equal(_, _)));
-        match iter_right_map.next() {
-            Some((_, HashMapValue::Initial(_hash, byte_record))) => {
-                let line = byte_record.position().expect("a record position").line();
-                return Some(Ok(DiffByteRecord::Add(ByteRecordLineInfo::new(
-                    byte_record,
-                    line,
-                ))));
-            }
-            Some((_, HashMapValue::Modified(left_byte_record, right_byte_record))) => {
-                let fields_modified = left_byte_record
-                    .iter()
-                    .enumerate()
-                    .zip(right_byte_record.iter())
-                    .fold(Vec::new(), |mut acc, ((idx, field_left), field_right)| {
-                        if field_left != field_right {
-                            acc.push(idx);
-                        }
-                        acc
-                    });
-                let left_byte_record_line = left_byte_record
-                    .position()
-                    .expect("a record position")
-                    .line();
-                let right_byte_record_line = right_byte_record
-                    .position()
-                    .expect("a record position")
-                    .line();
-                return Some(Ok(DiffByteRecord::Modify {
-                    add: ByteRecordLineInfo::new(right_byte_record, right_byte_record_line),
-                    delete: ByteRecordLineInfo::new(left_byte_record, left_byte_record_line),
-                    field_indices: fields_modified,
-                }));
-            }
-            _ => (),
+        if let Some(value) = get_next_diff(iter_right_map, DiffByteRecord::Add) {
+            return value;
         }
         None
     }
+}
+
+#[inline]
+fn get_next_diff<I: Iterator<Item = (u128, HashMapValue<csv::ByteRecord>)>>(
+    mut iter_map: I,
+    diff_byte_record_add_or_delete: fn(ByteRecordLineInfo) -> DiffByteRecord,
+) -> Option<Option<Result<DiffByteRecord, csv::Error>>> {
+    match iter_map.next() {
+        Some((_, HashMapValue::Initial(_hash, byte_record))) => {
+            let line = byte_record.position().expect("a record position").line();
+            return Some(Some(Ok(diff_byte_record_add_or_delete(
+                ByteRecordLineInfo::new(byte_record, line),
+            ))));
+        }
+        Some((_, HashMapValue::Modified(left_byte_record, right_byte_record))) => {
+            let fields_modified = left_byte_record
+                .iter()
+                .enumerate()
+                .zip(right_byte_record.iter())
+                .fold(Vec::new(), |mut acc, ((idx, field_left), field_right)| {
+                    if field_left != field_right {
+                        acc.push(idx);
+                    }
+                    acc
+                });
+            let left_byte_record_line = left_byte_record
+                .position()
+                .expect("a record position")
+                .line();
+            let right_byte_record_line = right_byte_record
+                .position()
+                .expect("a record position")
+                .line();
+            return Some(Some(Ok(DiffByteRecord::Modify {
+                add: ByteRecordLineInfo::new(right_byte_record, right_byte_record_line),
+                delete: ByteRecordLineInfo::new(left_byte_record, left_byte_record_line),
+                field_indices: fields_modified,
+            })));
+        }
+        _ => (),
+    }
+    None
 }
 
 pub(crate) struct DiffByteRecordFirstRow {

@@ -1,7 +1,7 @@
 # This file is a template, and might need editing before it works on your project.
 # Official language image. Look for the different tagged releases at:
 # https://hub.docker.com/r/library/rust/tags/
-image: "rust:1.66.0" # MSRV
+image: "rust:1.88.0" # MSRV
 
 stages:
   - build
@@ -42,6 +42,6 @@ test:kani:
   image: rustlang/rust:nightly
   script:
     - curl --proto '=https' --tlsv1.2 --retry 10 --retry-connrefused -fsSL "https://sh.rustup.rs" | sh -s -- --default-toolchain none -y
-    - cargo install --locked kani-verifier
+    - cargo install --locked kani-verifier --version ~0.64
     - cargo kani setup
     - cargo kani
