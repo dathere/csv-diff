@@ -11,8 +11,6 @@ use std::io::Seek;
 pub(crate) struct CsvHashComparer<R: Read + Seek> {
     csv_records_left_map: CsvHashValueMap,
     csv_records_right_map: CsvHashValueMap,
-    intermediate_left_map: CsvHashValueMap,
-    intermediate_right_map: CsvHashValueMap,
     max_capacity_left_map: usize,
     max_capacity_right_map: usize,
     csv_seek_left_reader: csv::Reader<R>,
@@ -67,8 +65,6 @@ impl<R: Read + std::io::Seek> CsvHashComparer<R> {
         Self {
             csv_records_left_map: HashMap::with_capacity(left_capacity),
             csv_records_right_map: HashMap::with_capacity(right_capacity),
-            intermediate_left_map: HashMap::new(),
-            intermediate_right_map: HashMap::new(),
             max_capacity_left_map: left_capacity,
             max_capacity_right_map: right_capacity,
             csv_seek_left_reader: left_reader,
@@ -176,14 +172,13 @@ impl<R: Read + std::io::Seek> CsvHashComparer<R> {
                     if self.max_capacity_right_map > 0
                         && pos_left.line % self.max_capacity_right_map as u64 == 0
                     {
-                        for (k, v) in self.csv_records_right_map.drain() {
+                        for (_k, v) in self
+                            .csv_records_right_map
+                            .extract_if(|_k, v| !matches!(v, HashMapValue::Initial(..)))
+                        {
                             match v {
                                 HashMapValue::Equal(..) => {
                                     // nothing to do - will be removed
-                                }
-                                HashMapValue::Initial(_hash, _pos) => {
-                                    // put it back, because we don't know what to do with this value yet
-                                    self.intermediate_right_map.insert(k, v);
                                 }
                                 HashMapValue::Modified(pos_left, pos_right) => {
                                     self.csv_seek_left_reader
@@ -227,13 +222,11 @@ impl<R: Read + std::io::Seek> CsvHashComparer<R> {
                                         field_indices: fields_modified,
                                     });
                                 }
+                                HashMapValue::Initial(..) => {
+                                    unreachable!("reached a hashmap value that shouldn't be there")
+                                }
                             }
                         }
-
-                        std::mem::swap(
-                            &mut self.intermediate_right_map,
-                            &mut self.csv_records_right_map,
-                        );
                     }
                 }
                 CsvLeftRightParseResult::Right(right_record_res) => {
@@ -263,14 +256,13 @@ impl<R: Read + std::io::Seek> CsvHashComparer<R> {
                     if self.max_capacity_left_map > 0
                         && pos_right.line % self.max_capacity_left_map as u64 == 0
                     {
-                        for (k, v) in self.csv_records_left_map.drain() {
+                        for (_k, v) in self
+                            .csv_records_left_map
+                            .extract_if(|_k, v| !matches!(v, HashMapValue::Initial(..)))
+                        {
                             match v {
                                 HashMapValue::Equal(..) => {
                                     // nothing to do - will be removed
-                                }
-                                HashMapValue::Initial(_hash, _pos) => {
-                                    // put it back, because we don't know what to do with this value yet
-                                    self.intermediate_left_map.insert(k, v);
                                 }
                                 HashMapValue::Modified(pos_left, pos_right) => {
                                     self.csv_seek_left_reader
@@ -314,12 +306,11 @@ impl<R: Read + std::io::Seek> CsvHashComparer<R> {
                                         field_indices: fields_modified,
                                     });
                                 }
+                                HashMapValue::Initial(..) => {
+                                    unreachable!("reached a hashmap value that shouldn't be there")
+                                }
                             }
                         }
-                        std::mem::swap(
-                            &mut self.intermediate_left_map,
-                            &mut self.csv_records_left_map,
-                        );
                     }
                 }
             }
