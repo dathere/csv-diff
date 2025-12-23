@@ -33,8 +33,8 @@
 ## Documentation
 https://docs.rs/csv-diff
 
-### ⚠️Warning⚠️
-This crate is still in it's infancy. There will be breaking changes (and dragons🐉) in the beginning.
+## Used in qsv
+`csv-diff` is powering [qsv's `diff`](https://github.com/dathere/qsv/blob/master/src/cmd/diff.rs) command! If you need a CLI tool for comparing CSVs or you want to do all kinds of crazy operations on your CSV data, you should definitely check out [qsv](https://github.com/dathere/qsv)!
 
 ## ✨ Highlights
 - 🚀 fastest CSV-diffing library in the world
@@ -91,11 +91,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 ## Getting Started
 In your Cargo.toml file add the following lines under `[dependencies]`:
 ```toml
-csv-diff = "0.1.0"
+csv-diff = "0.1"
 ```
 This will use a rayon thread-pool, but you can opt-out of it and for example use threads without a thread-pool, by opting in into the `crossbeam-threads` feature (and opting-out of the default features):
 ```toml
-csv-diff = { version = "0.1.0", default-features = false, features = ["crossbeam-threads"] }
+csv-diff = { version = "0.1", default-features = false, features = ["crossbeam-threads"] }
 ```
 
 ## Use Case
