@@ -114,7 +114,7 @@ impl<T> Deref for OwnOrArc<T> {
 
     fn deref(&self) -> &Self::Target {
         match self {
-            Self::Arced(t) => &*t,
+            Self::Arced(t) => t,
             Self::Owned(t) => t,
         }
     }

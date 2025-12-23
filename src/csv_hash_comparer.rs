@@ -35,7 +35,7 @@ impl ParseRecord for &CsvLeftRightParseResult<RecordHashWithPosition> {
         match self {
             CsvLeftRightParseResult::Left(RecordHashWithPosition { pos: pos_left, .. }) => {
                 reader_left
-                    .seek(pos_left.clone().into())
+                    .seek((*pos_left).into())
                     .expect("must find the given position");
                 let mut left_byte_record = csv::ByteRecord::new();
                 reader_left.read_byte_record(&mut left_byte_record)?;
@@ -43,7 +43,7 @@ impl ParseRecord for &CsvLeftRightParseResult<RecordHashWithPosition> {
             }
             CsvLeftRightParseResult::Right(RecordHashWithPosition { pos: pos_right, .. }) => {
                 reader_right
-                    .seek(pos_right.clone().into())
+                    .seek((*pos_right).into())
                     .expect("must find the given position");
                 let mut right_byte_record = csv::ByteRecord::new();
                 reader_right.read_byte_record(&mut right_byte_record)?;
