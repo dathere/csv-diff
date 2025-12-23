@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 - None
 
+## 0.1.2 (23. December, 2025)
+
+### Added
+- Verify `sort_by_line` algorithm with `kani` model checker [!33](https://gitlab.com/janriemer/csv-diff/-/merge_requests/33).   
+With this, bugs like [_wrong sort order of interleaved `DiffByteRecord::Modify` records_](https://gitlab.com/janriemer/csv-diff/-/merge_requests/31) are _erased from the universe_!🌌   
+In the future, we hope to formally verify the diffing algorithm of `csv-diff` itself, but there are [serious obstacles to overcome first](https://github.com/model-checking/kani/issues/3965).
+
+### Changed
+- Use `extract_if` instead of draining and filtering manually [!34](https://gitlab.com/janriemer/csv-diff/-/merge_requests/34).   
+This improves performance in the optimal case by __25%__!🚀
+- Remove "experimental" note and refer to qsv's `diff` command in README [!36](https://gitlab.com/janriemer/csv-diff/-/merge_requests/36).
+- Change MSRV to 1.88 [!34](https://gitlab.com/janriemer/csv-diff/-/merge_requests/34).
+- Bump deps [!36](https://gitlab.com/janriemer/csv-diff/-/merge_requests/36)
+    - `thiserror` from 1.0 => 2.0
+    - `mown` from 0.2.2 => 1.0
+
 ## 0.1.1 (19. January, 2025)
 
 ### Changed
