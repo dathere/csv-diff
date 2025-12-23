@@ -42,6 +42,6 @@ test:kani:
   image: rustlang/rust:nightly
   script:
     - curl --proto '=https' --tlsv1.2 --retry 10 --retry-connrefused -fsSL "https://sh.rustup.rs" | sh -s -- --default-toolchain none -y
-    - cargo install --locked kani-verifier
+    - cargo install --locked kani-verifier --version ~0.64
     - cargo kani setup
     - cargo kani
