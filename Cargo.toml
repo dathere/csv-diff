@@ -44,3 +44,6 @@ crossbeam-threads = ["crossbeam-utils"]
 name = "bench_csv_diff"
 required-features = ["rayon-threads"]
 harness = false
+
+[profile.bench]
+debug = true
