@@ -773,7 +773,8 @@ impl Iterator for DiffByteRecordsIterator {
             .csv_records_left_map_iter
             .get_or_insert(std::mem::take(&mut self.csv_records_left_map).into_iter());
 
-        let iter_left_map = iter_left_map.filter(|(_, v)| !matches!(v, HashMapValue::Equal(_, _)));
+        let iter_left_map =
+            iter_left_map.skip_while(|(_, v)| matches!(v, HashMapValue::Equal(_, _)));
         if let Some(value) = get_next_diff(iter_left_map, DiffByteRecord::Delete) {
             return value;
         }
@@ -783,7 +784,7 @@ impl Iterator for DiffByteRecordsIterator {
             .get_or_insert(std::mem::take(&mut self.csv_records_right_map).into_iter());
 
         let iter_right_map =
-            iter_right_map.filter(|(_, v)| !matches!(v, HashMapValue::Equal(_, _)));
+            iter_right_map.skip_while(|(_, v)| matches!(v, HashMapValue::Equal(_, _)));
         if let Some(value) = get_next_diff(iter_right_map, DiffByteRecord::Add) {
             return value;
         }
