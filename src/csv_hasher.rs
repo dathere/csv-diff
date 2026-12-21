@@ -32,12 +32,21 @@ impl CsvHasherExt for csv::ByteRecord {
     fn hash_record(&self) -> u128 {
         // TODO: don't hash all of it -> exclude the key fields
         let mut hasher = Xxh3::new();
-        write_len(&mut hasher, self.len());
-        for field in self.iter() {
-            write_len(&mut hasher, field.len());
+        // field count and lengths are batched through a stack buffer,
+        // as many tiny `update` calls are much slower than a few larger ones
+        let mut buf = [0u8; 256];
+        let mut n = 0;
+        for len in std::iter::once(self.len()).chain(self.iter().map(<[u8]>::len)) {
+            if n == buf.len() {
+                hasher.update(&buf);
+                n = 0;
+            }
+            buf[n..n + 8].copy_from_slice(&(len as u64).to_le_bytes());
+            n += 8;
         }
-        // all field bytes in one `write`, as they are contiguous in the record
-        hasher.write(self.as_slice());
+        hasher.update(&buf[..n]);
+        // all field bytes in one `update`, as they are contiguous in the record
+        hasher.update(self.as_slice());
         hasher.digest128()
     }
 }
