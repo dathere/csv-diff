@@ -197,19 +197,10 @@ impl<R: Read + std::io::Seek> CsvHashComparer<R> {
                                     self.csv_seek_right_reader
                                         .read_byte_record(&mut right_byte_record)
                                         .expect("can be read");
-                                    let fields_modified = left_byte_record
-                                        .iter()
-                                        .enumerate()
-                                        .zip(right_byte_record.iter())
-                                        .fold(
-                                            Vec::new(),
-                                            |mut acc, ((idx, field_left), field_right)| {
-                                                if field_left != field_right {
-                                                    acc.push(idx);
-                                                }
-                                                acc
-                                            },
-                                        );
+                                    let fields_modified = modified_field_indices(
+                                        &left_byte_record,
+                                        &right_byte_record,
+                                    );
                                     self.diff_records.push(DiffByteRecord::Modify {
                                         add: ByteRecordLineInfo::new(
                                             right_byte_record,
@@ -281,19 +272,10 @@ impl<R: Read + std::io::Seek> CsvHashComparer<R> {
                                     self.csv_seek_right_reader
                                         .read_byte_record(&mut right_byte_record)
                                         .expect("can be read");
-                                    let fields_modified = left_byte_record
-                                        .iter()
-                                        .enumerate()
-                                        .zip(right_byte_record.iter())
-                                        .fold(
-                                            Vec::new(),
-                                            |mut acc, ((idx, field_left), field_right)| {
-                                                if field_left != field_right {
-                                                    acc.push(idx);
-                                                }
-                                                acc
-                                            },
-                                        );
+                                    let fields_modified = modified_field_indices(
+                                        &left_byte_record,
+                                        &right_byte_record,
+                                    );
                                     self.diff_records.push(DiffByteRecord::Modify {
                                         add: ByteRecordLineInfo::new(
                                             right_byte_record,
@@ -351,16 +333,8 @@ impl<R: Read + std::io::Seek> CsvHashComparer<R> {
                         self.csv_seek_right_reader
                             .read_byte_record(&mut right_byte_record)
                             .expect("can be read");
-                        let fields_modified = left_byte_record
-                            .iter()
-                            .enumerate()
-                            .zip(right_byte_record.iter())
-                            .fold(Vec::new(), |mut acc, ((idx, field_left), field_right)| {
-                                if field_left != field_right {
-                                    acc.push(idx);
-                                }
-                                acc
-                            });
+                        let fields_modified =
+                            modified_field_indices(&left_byte_record, &right_byte_record);
                         Some(DiffByteRecord::Modify {
                             add: ByteRecordLineInfo::new(right_byte_record, pos_right.line),
                             delete: ByteRecordLineInfo::new(left_byte_record, pos_left.line),
@@ -405,16 +379,8 @@ impl<R: Read + std::io::Seek> CsvHashComparer<R> {
                         self.csv_seek_right_reader
                             .read_byte_record(&mut right_byte_record)
                             .expect("can be read");
-                        let fields_modified = left_byte_record
-                            .iter()
-                            .enumerate()
-                            .zip(right_byte_record.iter())
-                            .fold(Vec::new(), |mut acc, ((idx, field_left), field_right)| {
-                                if field_left != field_right {
-                                    acc.push(idx);
-                                }
-                                acc
-                            });
+                        let fields_modified =
+                            modified_field_indices(&left_byte_record, &right_byte_record);
                         Some(DiffByteRecord::Modify {
                             add: ByteRecordLineInfo::new(right_byte_record, pos_right.line),
                             delete: ByteRecordLineInfo::new(left_byte_record, pos_left.line),
