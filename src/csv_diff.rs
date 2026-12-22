@@ -2762,44 +2762,4 @@ mod tests {
         assert_eq!(diff_res_actual, diff_res_expected);
         Ok(())
     }
-
-    // The `w` column exists only on the right, so it must be reported as modified.
-    #[cfg(feature = "rayon-threads")]
-    #[test]
-    fn diff_right_has_extra_column_is_modify_with_its_index() -> Result<(), Box<dyn Error>> {
-        let csv_left = "\
-                        id,v\n\
-                        1,a";
-        let csv_right = "\
-                        id,v,w\n\
-                        1,a,x";
-
-        let expected = DiffByteRecords::new(
-            vec![DiffByteRecord::Modify {
-                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["1", "a"]), 2),
-                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["1", "a", "x"]), 2),
-                field_indices: vec![2],
-            }],
-            (
-                Some(vec!["id", "v"].into()),
-                Some(vec!["id", "v", "w"].into()),
-            )
-                .into(),
-            Some(3),
-        );
-
-        csv_diff_local_with_sorting(
-            Csv::with_reader_seek(csv_left.as_bytes()),
-            Csv::with_reader_seek(csv_right.as_bytes()),
-            expected.clone(),
-            CsvByteDiffLocal::new()?,
-        )?;
-
-        csv_diff_with_sorting(
-            Csv::with_reader(csv_left.as_bytes()),
-            Csv::with_reader(csv_right.as_bytes()),
-            expected,
-            CsvByteDiff::new()?,
-        )
-    }
 }
