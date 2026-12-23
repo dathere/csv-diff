@@ -24,12 +24,16 @@ pub enum CsvDiffError {
     #[error(transparent)]
     Csv(#[from] csv::Error),
     /// A primary key column index is not present in a record.
+    ///
+    /// When both CSVs are affected, which `side` is reported is unspecified: the streaming
+    /// API reports whichever error arrives first, so it can differ between identical runs.
     #[error(
-        "primary key column {column} is out of range in the {side} CSV at line {line}: the record has {len} fields"
+        "primary key column index {column} (0-based) is out of range in the {side} CSV at line {line}: the record has {len} fields"
     )]
     KeyColumnOutOfRange {
         side: Side,
         line: u64,
+        /// 0-based index of the highest primary key column.
         column: usize,
         len: usize,
     },
