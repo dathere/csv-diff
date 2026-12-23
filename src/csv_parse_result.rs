@@ -1,3 +1,5 @@
+use crate::error::ParseError;
+
 pub trait CsvParseResult<P, T> {
     fn new(payload_inner: T) -> Self;
     fn into_payload(self) -> P;
@@ -55,13 +57,16 @@ impl RecordHashWithPosition {
 }
 
 pub struct CsvByteRecordWithHash {
-    pub(crate) byte_record: csv::Result<csv::ByteRecord>,
+    pub(crate) byte_record: Result<csv::ByteRecord, ParseError>,
     pub(crate) record_hash: RecordHash,
 }
 
 impl CsvByteRecordWithHash {
     #[inline]
-    pub(crate) fn new(byte_record: csv::Result<csv::ByteRecord>, record_hash: RecordHash) -> Self {
+    pub(crate) fn new(
+        byte_record: Result<csv::ByteRecord, ParseError>,
+        record_hash: RecordHash,
+    ) -> Self {
         Self {
             byte_record,
             record_hash,

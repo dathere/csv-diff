@@ -34,7 +34,10 @@ pub mod csv_parse_result;
 mod csv_parser_hasher;
 pub mod diff_result;
 pub mod diff_row;
+pub mod error;
 mod thread_scope_strategy; // TODO: do we really need this?
 
-#[doc(inline)]
-pub use ::csv::Result;
+pub use error::{CsvDiffError, Side};
+
+/// Result type returned by the diff operations of this crate.
+pub type Result<T, E = CsvDiffError> = std::result::Result<T, E>;

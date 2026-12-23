@@ -8,6 +8,8 @@ mod integration_test {
     #[cfg(not(feature = "rayon-threads"))]
     use csv_diff::diff_result::DiffByteRecords;
     use csv_diff::diff_row::{ByteRecordLineInfo, DiffByteRecord};
+    #[cfg(feature = "rayon-threads")]
+    use csv_diff::{CsvDiffError, Side};
     use pretty_assertions::assert_eq;
     #[cfg(not(feature = "rayon-threads"))]
     use std::convert::TryInto;
@@ -105,6 +107,116 @@ mod integration_test {
     }
 
     #[cfg(feature = "rayon-threads")]
+    fn diff_with_keys(
+        csv_left: &'static str,
+        csv_right: &'static str,
+        keys: &[usize],
+        flexible: bool,
+    ) -> Result<
+        (
+            csv_diff::Result<csv_diff::diff_result::DiffByteRecords>,
+            csv_diff::Result<csv_diff::diff_result::DiffByteRecords>,
+        ),
+        Box<dyn Error>,
+    > {
+        let reader = |s: &'static str| {
+            csv::ReaderBuilder::new()
+                .flexible(flexible)
+                .from_reader(Cursor::new(s.as_bytes()))
+        };
+        let local = csv_diff::csv_diff::CsvByteDiffLocalBuilder::new()
+            .primary_key_columns(keys.iter().copied())
+            .build()?
+            .diff(reader(csv_left).into(), reader(csv_right).into());
+        let streaming = csv_diff::csv_diff::CsvByteDiffBuilder::new()
+            .primary_key_columns(keys.iter().copied())
+            .build()?
+            .diff(reader(csv_left).into(), reader(csv_right).into())
+            .try_to_diff_byte_records();
+        Ok((local, streaming))
+    }
+
+    #[cfg(feature = "rayon-threads")]
+    fn assert_key_out_of_range(
+        res: csv_diff::Result<csv_diff::diff_result::DiffByteRecords>,
+        expected_side: Option<Side>,
+        expected_line: u64,
+        expected_column: usize,
+        expected_len: usize,
+    ) {
+        match res {
+            Err(CsvDiffError::KeyColumnOutOfRange {
+                side,
+                line,
+                column,
+                len,
+            }) => {
+                if let Some(expected_side) = expected_side {
+                    assert_eq!(side, expected_side);
+                }
+                assert_eq!(
+                    (line, column, len),
+                    (expected_line, expected_column, expected_len)
+                );
+            }
+            other => panic!("expected KeyColumnOutOfRange, got {other:?}"),
+        }
+    }
+
+    #[cfg(feature = "rayon-threads")]
+    #[test]
+    fn key_column_out_of_range_on_both_sides_is_an_error() -> Result<(), Box<dyn Error>> {
+        let csv_left = "id,v\n1,a\n2,b";
+        let csv_right = "id,v\n1,a\n2,c";
+        let (local, streaming) = diff_with_keys(csv_left, csv_right, &[5], false)?;
+        assert_key_out_of_range(local, None, 2, 5, 2);
+        assert_key_out_of_range(streaming, None, 2, 5, 2);
+        Ok(())
+    }
+
+    #[cfg(feature = "rayon-threads")]
+    #[test]
+    fn key_columns_partly_out_of_range_is_an_error() -> Result<(), Box<dyn Error>> {
+        let csv_left = "id,v\n1,a\n2,b";
+        let csv_right = "id,v\n1,a\n2,c";
+        let (local, streaming) = diff_with_keys(csv_left, csv_right, &[0, 5], false)?;
+        assert_key_out_of_range(local, None, 2, 5, 2);
+        assert_key_out_of_range(streaming, None, 2, 5, 2);
+        Ok(())
+    }
+
+    #[cfg(feature = "rayon-threads")]
+    #[test]
+    fn key_column_out_of_range_on_right_only_is_an_error() -> Result<(), Box<dyn Error>> {
+        let csv_left = "id,v,k\n1,a,x\n2,b,y";
+        let csv_right = "id,v\n1,a\n2,c";
+        let (local, streaming) = diff_with_keys(csv_left, csv_right, &[2], false)?;
+        assert_key_out_of_range(local, Some(Side::Right), 2, 2, 2);
+        assert_key_out_of_range(streaming, Some(Side::Right), 2, 2, 2);
+        Ok(())
+    }
+
+    #[cfg(feature = "rayon-threads")]
+    #[test]
+    fn key_column_missing_in_short_row_mid_file_is_an_error() -> Result<(), Box<dyn Error>> {
+        let csv_left = "id,v\n1,a\n2\n3,c";
+        let csv_right = "id,v\n1,a\n2,b\n3,c";
+        let (local, streaming) = diff_with_keys(csv_left, csv_right, &[1], true)?;
+        assert_key_out_of_range(local, Some(Side::Left), 3, 1, 1);
+        assert_key_out_of_range(streaming, Some(Side::Left), 3, 1, 1);
+        Ok(())
+    }
+
+    #[cfg(feature = "rayon-threads")]
+    #[test]
+    fn key_column_out_of_range_with_headers_only_is_not_an_error() -> Result<(), Box<dyn Error>> {
+        let (local, streaming) = diff_with_keys("id,v", "id,v", &[5], false)?;
+        assert!(local?.as_slice().is_empty());
+        assert!(streaming?.as_slice().is_empty());
+        Ok(())
+    }
+
+    #[cfg(feature = "rayon-threads")]
     #[test]
     fn streaming_create_default_instance_and_diff_without_cursor() -> Result<(), Box<dyn Error>> {
         let csv_diff = csv_diff::csv_diff::CsvByteDiff::new()?;
@@ -119,7 +231,8 @@ mod integration_test {
             Csv::with_reader(csv_right.as_bytes()),
         );
 
-        let diff_rows_actual: Vec<DiffByteRecord> = diff_res.collect::<csv::Result<Vec<_>>>()?;
+        let diff_rows_actual: Vec<DiffByteRecord> =
+            diff_res.collect::<csv_diff::Result<Vec<_>>>()?;
 
         let diff_rows_expected = vec![DiffByteRecord::Modify {
             delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
@@ -217,7 +330,7 @@ mod integration_test {
             Csv::with_reader(csv_right.as_bytes()),
         );
 
-        let diff_rows_actual = diff_res.collect::<csv::Result<Vec<DiffByteRecord>>>()?;
+        let diff_rows_actual = diff_res.collect::<csv_diff::Result<Vec<DiffByteRecord>>>()?;
 
         let diff_rows_expected = vec![DiffByteRecord::Modify {
             delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
@@ -284,7 +397,7 @@ mod integration_test {
             Csv::with_reader(csv_right.as_bytes()),
         );
 
-        let diff_rows_actual = diff_res.collect::<csv::Result<Vec<DiffByteRecord>>>()?;
+        let diff_rows_actual = diff_res.collect::<csv_diff::Result<Vec<DiffByteRecord>>>()?;
 
         let diff_rows_expected = vec![DiffByteRecord::Modify {
             delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
@@ -616,7 +729,7 @@ mod integration_test {
             Csv::with_reader(csv_right.as_bytes()),
         );
 
-        let diff_rows_actual = diff_res.collect::<csv::Result<Vec<DiffByteRecord>>>()?;
+        let diff_rows_actual = diff_res.collect::<csv_diff::Result<Vec<DiffByteRecord>>>()?;
 
         let diff_rows_expected = vec![DiffByteRecord::Modify {
             delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
@@ -873,7 +986,7 @@ mod integration_test {
                 Csv::with_reader(csv_right.as_bytes()),
             );
 
-            let diff_rows_actual = diff_res.collect::<csv::Result<Vec<DiffByteRecord>>>()?;
+            let diff_rows_actual = diff_res.collect::<csv_diff::Result<Vec<DiffByteRecord>>>()?;
 
             let diff_rows_expected = vec![DiffByteRecord::Modify {
                 delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),

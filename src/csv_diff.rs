@@ -18,6 +18,7 @@ use crate::csv_hash_task_spawner::{
 use crate::csv_hash_task_spawner::{CsvHashTaskSpawnerLocalBuilderRayon, CsvHashTaskSpawnerRayon};
 use crate::csv_parse_result::{CsvLeftRightParseResult, RecordHashWithPosition};
 use crate::diff_result::{DiffByteRecords, DiffByteRecordsIterator};
+use crate::error::{CsvDiffError, ParseError, Side};
 use crate::thread_scope_strategy::*;
 use crossbeam_channel::{bounded, Receiver};
 use csv::Reader;
@@ -550,7 +551,7 @@ impl<T> CsvByteDiffLocal<T>
 where
     T: CsvHashTaskSpawnerLocal,
 {
-    /// Compares `csv_left` with `csv_right` and returns a [`csv::Result`] with the [CSV byte records](crate::diff_result::DiffByteRecords) that are different.
+    /// Compares `csv_left` with `csv_right` and returns a [`Result`](crate::Result) with the [CSV byte records](crate::diff_result::DiffByteRecords) that are different.
     ///
     /// [`Csv<R>`](Csv<R>) is a wrapper around a CSV reader with some configuration options.
     ///
@@ -601,7 +602,7 @@ where
         &self,
         csv_left: Csv<R>,
         csv_right: Csv<R>,
-    ) -> csv::Result<DiffByteRecords> {
+    ) -> Result<DiffByteRecords, CsvDiffError> {
         use crossbeam_channel::unbounded;
 
         let (sender_total_lines_right, receiver_total_lines_right) = bounded(1);
@@ -640,10 +641,10 @@ where
         &self,
         receiver_total_lines_left: Receiver<u64>,
         receiver_total_lines_right: Receiver<u64>,
-        receiver_csv_reader_left: Receiver<csv::Result<Reader<R>>>,
-        receiver_csv_reader_right: Receiver<csv::Result<Reader<R>>>,
+        receiver_csv_reader_left: Receiver<Result<Reader<R>, ParseError>>,
+        receiver_csv_reader_right: Receiver<Result<Reader<R>, ParseError>>,
         receiver: Receiver<CsvLeftRightParseResult<RecordHashWithPosition>>,
-    ) -> csv::Result<DiffByteRecords>
+    ) -> Result<DiffByteRecords, CsvDiffError>
     where
         R: Read + Seek + Send,
     {
@@ -652,8 +653,14 @@ where
             receiver_total_lines_left.recv().unwrap_or_default(),
         );
         let (csv_reader_right_for_diff_seek, csv_reader_left_for_diff_seek) = (
-            receiver_csv_reader_right.recv().unwrap()?,
-            receiver_csv_reader_left.recv().unwrap()?,
+            receiver_csv_reader_right
+                .recv()
+                .unwrap()
+                .map_err(|e| e.with_side(Side::Right))?,
+            receiver_csv_reader_left
+                .recv()
+                .unwrap()
+                .map_err(|e| e.with_side(Side::Left))?,
         );
         let max_capacity_for_hash_map_right =
             if total_lines_right / 100 < total_lines_right && total_lines_right / 100 == 0 {
@@ -674,7 +681,7 @@ where
             csv_reader_left_for_diff_seek,
             csv_reader_right_for_diff_seek,
         );
-        csv_hash_comparer.compare_csv_left_right_parse_result(receiver)
+        Ok(csv_hash_comparer.compare_csv_left_right_parse_result(receiver)?)
     }
 }
 
@@ -687,6 +694,13 @@ mod tests {
     use crate::diff_row::{ByteRecordLineInfo, DiffByteRecord};
     use pretty_assertions::assert_eq;
     use std::error::Error;
+
+    fn csv_error_kind(err: CsvDiffError) -> csv::ErrorKind {
+        match err {
+            CsvDiffError::Csv(e) => e.into_kind(),
+            e => panic!("expected a csv error, got {e:?}"),
+        }
+    }
 
     fn csv_diff_local_with_sorting<T: CsvHashTaskSpawnerLocal, R: Read + Seek + Send>(
         csv_left: Csv<R>,
@@ -2517,7 +2531,7 @@ mod tests {
             Csv::with_reader_seek(csv_right.as_bytes()),
         );
 
-        let err_kind = diff_res_actual.map_err(|err| err.into_kind());
+        let err_kind = diff_res_actual.map_err(csv_error_kind);
         let mut pos_expected = csv::Position::new();
         let pos_expected = pos_expected.set_byte(32).set_line(2).set_record(1);
         match err_kind {
@@ -2551,9 +2565,9 @@ mod tests {
             Csv::with_reader(csv_right.as_bytes()),
         );
 
-        let diff_res_vec: csv::Result<Vec<_>> = diff_res_actual.collect();
+        let diff_res_vec: crate::Result<Vec<_>> = diff_res_actual.collect();
 
-        let err_kind = diff_res_vec.map_err(|err| err.into_kind());
+        let err_kind = diff_res_vec.map_err(csv_error_kind);
         let mut pos_expected = csv::Position::new();
         let pos_expected = pos_expected.set_byte(32).set_line(2).set_record(1);
         match err_kind {
@@ -2587,7 +2601,7 @@ mod tests {
             Csv::with_reader_seek(csv_right.as_bytes()),
         );
 
-        let err_kind = diff_res_actual.map_err(|err| err.into_kind());
+        let err_kind = diff_res_actual.map_err(csv_error_kind);
         let mut pos_expected = csv::Position::new();
         let pos_expected = pos_expected.set_byte(32).set_line(2).set_record(1);
         match err_kind {
@@ -2621,9 +2635,9 @@ mod tests {
             Csv::with_reader_seek(csv_right.as_bytes()),
         );
 
-        let diff_res_vec: csv::Result<Vec<_>> = diff_res_actual.collect();
+        let diff_res_vec: crate::Result<Vec<_>> = diff_res_actual.collect();
 
-        let err_kind = diff_res_vec.map_err(|err| err.into_kind());
+        let err_kind = diff_res_vec.map_err(csv_error_kind);
         let mut pos_expected = csv::Position::new();
         let pos_expected = pos_expected.set_byte(32).set_line(2).set_record(1);
         match err_kind {
