@@ -4,15 +4,13 @@ use crate::csv_hash_receiver_comparer::CsvHashReceiverStreamComparer;
 #[cfg(not(feature = "rayon-threads"))]
 use crate::csv_hash_task_spawner::CsvHashTaskSpawnerBuilder;
 use crate::csv_hash_task_spawner::CsvHashTaskSpawnerLocalBuilder;
+#[cfg(feature = "crossbeam-threads")]
+use crate::csv_hash_task_spawner::CsvHashTaskSpawnerLocalCrossbeam;
 #[cfg(feature = "rayon-threads")]
 use crate::csv_hash_task_spawner::CsvHashTaskSpawnerLocalRayon;
 use crate::csv_hash_task_spawner::{
     CsvHashTaskLineSenders, CsvHashTaskSenderWithRecycleReceiver, CsvHashTaskSpawner,
     CsvHashTaskSpawnerLocal,
-};
-#[cfg(feature = "crossbeam-threads")]
-use crate::csv_hash_task_spawner::{
-    CsvHashTaskSpawnerLocalBuilderCrossbeam, CsvHashTaskSpawnerLocalCrossbeam,
 };
 #[cfg(feature = "rayon-threads")]
 use crate::csv_hash_task_spawner::{CsvHashTaskSpawnerLocalBuilderRayon, CsvHashTaskSpawnerRayon};
@@ -25,6 +23,7 @@ use csv::Reader;
 use std::cell::RefCell;
 use std::io::{Read, Seek};
 use std::marker::PhantomData;
+#[cfg(feature = "rayon-threads")]
 use std::sync::Arc;
 use std::{collections::HashSet, iter::Iterator};
 use thiserror::Error;
@@ -33,7 +32,7 @@ use thiserror::Error;
 ///
 /// Use this instead of [`CsvByteDiffLocal`](crate::csv_diff::CsvByteDiffLocal), when:
 /// - you own your CSV data and you want to use an [`Iterator`](`crate::diff_result::DiffByteRecordsIterator`) for the differences,
-/// so you don't have to read all differences into memory
+///   so you don't have to read all differences into memory
 /// - your CSV data structure does __not__ support [`Seek`].
 ///
 /// By default, `CsvByteDiff` uses a [rayon thread-pool](https://docs.rs/rayon/1.5.0/rayon/struct.ThreadPool.html) to compare differences.
@@ -458,7 +457,7 @@ where
             primary_key_columns: std::iter::once(0).collect(),
             duplicate_key_checks: DuplicateKeyChecks::default(),
             hash_task_spawner: csv_hash_task_spawner_builder.build(),
-            _phantom: PhantomData::default(),
+            _phantom: PhantomData,
         }
     }
 
@@ -618,6 +617,13 @@ impl CsvByteDiffLocal<CsvHashTaskSpawnerLocalCrossbeam> {
     }
 }
 
+#[cfg(feature = "crossbeam-threads")]
+impl Default for CsvByteDiffLocal<CsvHashTaskSpawnerLocalCrossbeam> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl<T> CsvByteDiffLocal<T>
 where
     T: CsvHashTaskSpawnerLocal,
@@ -763,12 +769,14 @@ where
 mod tests {
 
     use super::*;
+    #[cfg(feature = "rayon-threads")]
     use crate::csv::CsvReaderBuilderExt;
     use crate::diff_result::DiffByteRecords;
     use crate::diff_row::{ByteRecordLineInfo, DiffByteRecord};
     use pretty_assertions::assert_eq;
     use std::error::Error;
 
+    #[cfg(feature = "rayon-threads")]
     fn csv_error_kind(err: CsvDiffError) -> csv::ErrorKind {
         match err {
             CsvDiffError::Csv(e) => e.into_kind(),
@@ -776,6 +784,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "rayon-threads")]
     fn csv_diff_local_with_sorting<T: CsvHashTaskSpawnerLocal, R: Read + Seek + Send>(
         csv_left: Csv<R>,
         csv_right: Csv<R>,
@@ -792,6 +801,7 @@ mod tests {
         Ok(())
     }
 
+    #[cfg(feature = "rayon-threads")]
     fn csv_diff_with_sorting<T: CsvHashTaskSpawner, R: Read + Send + 'static>(
         csv_left: Csv<R>,
         csv_right: Csv<R>,
@@ -2548,7 +2558,7 @@ mod tests {
 
         let thread_pool = &rayon::ThreadPoolBuilder::new().build()?;
         let csv_diff = CsvByteDiffLocalBuilder::new()
-            .rayon_thread_pool(&thread_pool)
+            .rayon_thread_pool(thread_pool)
             .primary_key_columns(vec![0, 1])
             .build()?;
 
@@ -2748,7 +2758,7 @@ mod tests {
                         m,n,o";
 
         let mut diff_res_actual = CsvByteDiffLocalBuilder::<CsvHashTaskSpawnerLocalCrossbeam>::new(
-            CsvHashTaskSpawnerLocalBuilderCrossbeam::new(),
+            crate::csv_hash_task_spawner::CsvHashTaskSpawnerLocalBuilderCrossbeam::new(),
         )
         .primary_key_columns(vec![0, 1])
         .build()?
