@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - `CsvByteDiffLocal` returns an error instead of panicking, when a CSV can't be re-read after it has been hashed. If a CSV got shorter in the meantime, this is now an error as well, instead of a wrong result with empty records.
+- `CsvByteDiff` no longer hangs, when both CSVs have no headers and the rayon thread pool has only one thread.
 
 ## 0.1.2 (23. December, 2025)
 
