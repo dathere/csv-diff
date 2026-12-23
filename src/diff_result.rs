@@ -457,7 +457,7 @@ impl MaxCapacityThreshold {
         self.0
     }
     fn calc_new(&mut self, current_line: u64) {
-        if current_line % 100 == 0 {
+        if current_line.is_multiple_of(100) {
             self.0 = max(10, (current_line / 100).try_into().unwrap_or(usize::MAX));
         }
     }
@@ -609,9 +609,9 @@ impl Iterator for DiffByteRecordsIterator {
                         }
                     }
                     if self.max_capacity_right_map.value() > 0
-                        && self.visited_record_count_left
-                            % self.max_capacity_right_map.value() as u64
-                            == 0
+                        && self
+                            .visited_record_count_left
+                            .is_multiple_of(self.max_capacity_right_map.value() as u64)
                     {
                         self.max_capacity_right_map
                             .calc_new(self.visited_record_count_left);
@@ -714,9 +714,9 @@ impl Iterator for DiffByteRecordsIterator {
                         }
                     }
                     if self.max_capacity_left_map.value() > 0
-                        && self.visited_record_count_right
-                            % self.max_capacity_left_map.value() as u64
-                            == 0
+                        && self
+                            .visited_record_count_right
+                            .is_multiple_of(self.max_capacity_left_map.value() as u64)
                     {
                         self.max_capacity_left_map
                             .calc_new(self.visited_record_count_right);

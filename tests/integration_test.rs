@@ -11,8 +11,6 @@ mod integration_test {
     #[cfg(feature = "rayon-threads")]
     use csv_diff::{csv_diff::DuplicateKeyCheck, CsvDiffError, Side};
     use pretty_assertions::assert_eq;
-    #[cfg(not(feature = "rayon-threads"))]
-    use std::convert::TryInto;
     use std::{error::Error, io::Cursor};
 
     #[cfg(feature = "rayon-threads")]
@@ -933,8 +931,8 @@ mod integration_test {
         Ok(())
     }
 
+    #[cfg(not(feature = "rayon-threads"))]
     mod custom_scoped_threads {
-        #[cfg(not(feature = "rayon-threads"))]
         use super::*;
         use csv_diff::{
             csv_hash_task_spawner::{
@@ -942,7 +940,6 @@ mod integration_test {
             },
             csv_parse_result::{CsvParseResultLeft, CsvParseResultRight, RecordHashWithPosition},
         };
-        #[cfg(not(feature = "rayon-threads"))]
         use pretty_assertions::assert_eq;
         use std::{
             collections::HashSet,
@@ -998,7 +995,6 @@ mod integration_test {
         }
 
         impl CsvHashTaskSpawnerBuilderCustom {
-            #[cfg(not(feature = "rayon-threads"))]
             pub fn new(pool_size: usize) -> Self {
                 Self { pool_size }
             }
@@ -1011,7 +1007,6 @@ mod integration_test {
                 CsvHashTaskSpawnerCustomLocal::new(self.pool_size)
             }
         }
-        #[cfg(not(feature = "rayon-threads"))]
         #[test]
         fn local_create_instance_with_builder_custom_scoped_threads_and_diff(
         ) -> Result<(), Box<dyn Error>> {
@@ -1046,15 +1041,14 @@ mod integration_test {
         }
     }
 
+    #[cfg(not(feature = "rayon-threads"))]
     mod custom_threads {
-        #[cfg(not(feature = "rayon-threads"))]
         use super::*;
         use crossbeam_channel::bounded;
         use csv_diff::{
             csv_hash_task_spawner::{CsvHashTaskSpawner, CsvHashTaskSpawnerBuilder},
             csv_parse_result::{CsvByteRecordWithHash, CsvParseResultLeft, CsvParseResultRight},
         };
-        #[cfg(not(feature = "rayon-threads"))]
         use pretty_assertions::assert_eq;
         use std::{collections::HashSet, io::Read};
 
@@ -1111,7 +1105,6 @@ mod integration_test {
         struct CsvHashTaskSpawnerBuilderCustom;
 
         impl CsvHashTaskSpawnerBuilderCustom {
-            #[cfg(not(feature = "rayon-threads"))]
             pub fn new() -> Self {
                 Self
             }
@@ -1122,7 +1115,6 @@ mod integration_test {
                 CsvHashTaskSpawnerCustom::new()
             }
         }
-        #[cfg(not(feature = "rayon-threads"))]
         #[test]
         fn streaming_create_instance_with_builder_custom_threads_and_diff(
         ) -> Result<(), Box<dyn Error>> {

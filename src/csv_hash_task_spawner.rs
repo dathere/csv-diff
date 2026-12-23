@@ -2,9 +2,9 @@ use crate::error::ParseError;
 use std::{
     collections::HashSet,
     io::{Read, Seek},
-    ops::Deref,
-    sync::Arc,
 };
+#[cfg(feature = "rayon-threads")]
+use std::{ops::Deref, sync::Arc};
 
 use crate::csv_parse_result::{
     CsvLeftRightParseResult, CsvParseResult, CsvParseResultLeft, CsvParseResultRight,
@@ -105,11 +105,13 @@ pub struct CsvHashTaskSpawnerRayon {
 }
 
 #[derive(Debug)]
+#[cfg(feature = "rayon-threads")]
 enum OwnOrArc<T> {
     Arced(Arc<T>),
     Owned(T),
 }
 
+#[cfg(feature = "rayon-threads")]
 impl<T> Deref for OwnOrArc<T> {
     type Target = T;
 
@@ -383,6 +385,7 @@ impl<'tp> CsvHashTaskSpawnerLocalBuilder<CsvHashTaskSpawnerLocalRayon<'tp>>
 }
 
 #[cfg(feature = "crossbeam-threads")]
+#[derive(Default)]
 pub struct CsvHashTaskSpawnerLocalBuilderCrossbeam;
 
 #[cfg(feature = "crossbeam-threads")]

@@ -17,7 +17,6 @@ impl CsvGenerator {
 
     pub fn generate(&self) -> Vec<u8> {
         use fake::{
-            Faker,
             Fake,
             faker::lorem::en::*
         };

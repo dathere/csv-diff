@@ -109,6 +109,8 @@ where
 }
 
 pub trait CsvReaderBuilderExt<R: Read + Seek + Send> {
+    // Mirrors `csv::ReaderBuilder::from_reader(&self, ..)`; renaming would break the public API.
+    #[allow(clippy::wrong_self_convention)]
     fn from_reader_seek<RSeek: CsvReadSeek<R>>(&self, reader: RSeek) -> csv::Reader<R>;
 }
 

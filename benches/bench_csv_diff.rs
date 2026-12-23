@@ -1,14 +1,14 @@
 #![cfg(feature = "rayon-threads")]
 
 use ::csv_diff::csv::Csv;
-use criterion::{black_box, criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
+use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
 use csv_diff::csv_diff;
-use std::{fmt::Display, io::Cursor};
+use std::io::Cursor;
 use utils::csv_generator::CsvGenerator;
 
 fn criterion_benchmark(c: &mut Criterion) {
     let csv_byte_diff_local = csv_diff::CsvByteDiffLocal::new().expect("must be constructable");
-    let mut csv_byte_diff = csv_diff::CsvByteDiff::new().expect("must be constructable");
+    let csv_byte_diff = csv_diff::CsvByteDiff::new().expect("must be constructable");
 
     let mut bench_group_csv_diff_equal_csv = c.benchmark_group("csv_diff_equal_csv");
 
