@@ -3,6 +3,7 @@ use crate::{
     csv_parse_result::{CsvByteRecordWithHash, CsvLeftRightParseResult, Position, RecordHash},
     csv_parser_hasher::HashMapValue,
     diff_row::*,
+    error::{CsvDiffError, ParseError, Side},
 };
 use ahash::AHashMap as HashMap;
 use crossbeam_channel::{Receiver, Sender};
@@ -463,7 +464,7 @@ impl MaxCapacityThreshold {
 }
 
 /// Emits all information about the difference between two CSVs as
-/// [`Result`](::csv::Result)<[`DiffByteRecord`](crate::diff_row::DiffByteRecord)>, after they have been compared with
+/// [`Result`](crate::Result)<[`DiffByteRecord`](crate::diff_row::DiffByteRecord)>, after they have been compared with
 /// [`CsvByteDiff.diff`](crate::csv_diff::CsvByteDiff::diff).
 /// CSV records that are equal are __not__ emitted by this iterator.
 ///
@@ -473,7 +474,7 @@ impl MaxCapacityThreshold {
 ///
 /// See the example on [`CsvByteDiff`](crate::csv_diff::CsvByteDiff) for general usage.
 pub struct DiffByteRecordsIterator {
-    buf: VecDeque<csv::Result<DiffByteRecord>>,
+    buf: VecDeque<Result<DiffByteRecord, CsvDiffError>>,
     headers: HeadersParsed,
     num_columns: Option<usize>,
     csv_left_right_parse_results: std::iter::Chain<
@@ -534,17 +535,17 @@ impl DiffByteRecordsIterator {
         self.num_columns
     }
 
-    pub fn try_to_diff_byte_records(mut self) -> csv::Result<DiffByteRecords> {
+    pub fn try_to_diff_byte_records(mut self) -> Result<DiffByteRecords, CsvDiffError> {
         let num_cols = self.num_columns();
         let headers_parsed = std::mem::take(&mut self.headers);
         let headers: Headers = headers_parsed.try_into()?;
-        let diff_records = self.collect::<csv::Result<_>>()?;
+        let diff_records = self.collect::<Result<_, CsvDiffError>>()?;
         Ok(DiffByteRecords::new(diff_records, headers, num_cols))
     }
 }
 
 impl Iterator for DiffByteRecordsIterator {
-    type Item = csv::Result<DiffByteRecord>;
+    type Item = Result<DiffByteRecord, CsvDiffError>;
 
     fn next(&mut self) -> Option<Self::Item> {
         if !self.buf.is_empty() {
@@ -646,7 +647,7 @@ impl Iterator for DiffByteRecordsIterator {
                     byte_record: Err(byte_record_left_err),
                     ..
                 }) => {
-                    self.buf.push_back(Err(byte_record_left_err));
+                    self.buf.push_back(Err(byte_record_left_err.with_side(Side::Left)));
                     break;
                 }
                 CsvLeftRightParseResult::Right(CsvByteRecordWithHash {
@@ -741,7 +742,7 @@ impl Iterator for DiffByteRecordsIterator {
                     byte_record: Err(e),
                     ..
                 }) => {
-                    self.buf.push_back(Err(e));
+                    self.buf.push_back(Err(e.with_side(Side::Right)));
                     break;
                 }
             }
@@ -778,7 +779,7 @@ impl Iterator for DiffByteRecordsIterator {
 fn get_next_diff<I: Iterator<Item = (u128, HashMapValue<csv::ByteRecord>)>>(
     mut iter_map: I,
     diff_byte_record_add_or_delete: fn(ByteRecordLineInfo) -> DiffByteRecord,
-) -> Option<Option<Result<DiffByteRecord, csv::Error>>> {
+) -> Option<Option<Result<DiffByteRecord, CsvDiffError>>> {
     match iter_map.next() {
         Some((_, HashMapValue::Initial(_hash, byte_record))) => {
             let line = byte_record.position().expect("a record position").line();
@@ -876,11 +877,11 @@ impl DiffByteRecordFirstRow {
 }
 
 trait ByteRecordResultFromParseResult {
-    fn byte_record_result(&self) -> Result<&csv::ByteRecord, &csv::Error>;
+    fn byte_record_result(&self) -> Result<&csv::ByteRecord, &ParseError>;
 }
 
 impl ByteRecordResultFromParseResult for CsvLeftRightParseResult<CsvByteRecordWithHash> {
-    fn byte_record_result(&self) -> Result<&csv::ByteRecord, &csv::Error> {
+    fn byte_record_result(&self) -> Result<&csv::ByteRecord, &ParseError> {
         match self {
             CsvLeftRightParseResult::Left(CsvByteRecordWithHash { byte_record, .. })
             | CsvLeftRightParseResult::Right(CsvByteRecordWithHash { byte_record, .. }) => {
