@@ -7,5 +7,4 @@ edition = "2018"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]
-fake = "~2.2.3"
-rand = "0.7.3"
+fake = "4.4"
