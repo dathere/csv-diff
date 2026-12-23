@@ -2762,4 +2762,47 @@ mod tests {
         assert_eq!(diff_res_actual, diff_res_expected);
         Ok(())
     }
+
+    // `1,23` and `12,3` have identical concatenated field bytes (`map123`),
+    // so a hash that ignores field boundaries reports no difference.
+    #[cfg(feature = "rayon-threads")]
+    #[test]
+    fn diff_shifted_field_boundary_is_modify() -> Result<(), Box<dyn Error>> {
+        let csv_left = "\
+                        custom_id,texts,files\n\
+                        map,1,23\n\
+                        label,0,1";
+        let csv_right = "\
+                        custom_id,texts,files\n\
+                        label,0,1\n\
+                        map,12,3";
+
+        let expected = DiffByteRecords::new(
+            vec![DiffByteRecord::Modify {
+                delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["map", "1", "23"]), 2),
+                add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["map", "12", "3"]), 3),
+                field_indices: vec![1, 2],
+            }],
+            (
+                Some(vec!["custom_id", "texts", "files"].into()),
+                Some(vec!["custom_id", "texts", "files"].into()),
+            )
+                .into(),
+            Some(3),
+        );
+
+        csv_diff_local_with_sorting(
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
+            expected.clone(),
+            CsvByteDiffLocal::new()?,
+        )?;
+
+        csv_diff_with_sorting(
+            Csv::with_reader(csv_left.as_bytes()),
+            Csv::with_reader(csv_right.as_bytes()),
+            expected,
+            CsvByteDiff::new()?,
+        )
+    }
 }

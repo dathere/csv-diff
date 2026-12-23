@@ -1,9 +1,7 @@
 use crossbeam_channel::{Receiver, Sender};
 use csv::Reader;
 use std::collections::HashSet;
-use std::hash::Hasher;
 use std::io::{Read, Seek};
-use xxhash_rust::xxh3::{xxh3_128, Xxh3};
 
 use crate::csv::Csv;
 use crate::csv_hasher::CsvHasherExt;
@@ -154,19 +152,13 @@ impl CsvParserHasherSender<CsvLeftRightParseResult<CsvByteRecordWithHash>> {
                 //     .filter(|x| !primary_key_columns.contains(x))
                 //     .collect();
 
-                let mut hasher = Xxh3::new();
                 let mut key_fields_iter = fields_as_key
                     .iter()
                     .filter_map(|k_idx| record.get(*k_idx))
                     .peekable();
                 if key_fields_iter.peek().is_some() {
-                    // TODO: try to do it with as few calls to `write` as possible (see below)
-                    for key_field in key_fields_iter {
-                        hasher.write(key_field);
-                    }
-                    let key = hasher.digest128();
-                    // TODO: don't hash all of it -> exclude the key fields (see below)
-                    let hash_record = xxh3_128(record.as_slice());
+                    let key = record.hash_key_fields(fields_as_key.as_slice());
+                    let hash_record = record.hash_record();
                     // we ignore any sending errors
                     let _ = self.sender.send(
                         T::new(CsvByteRecordWithHash::new(
@@ -183,19 +175,8 @@ impl CsvParserHasherSender<CsvLeftRightParseResult<CsvByteRecordWithHash>> {
 
                         match csv_reader.read_byte_record(&mut csv_record) {
                             Ok(true) => {
-                                hasher.reset();
-                                let key_fields = fields_as_key
-                                    .iter()
-                                    .filter_map(|k_idx| csv_record.get(*k_idx));
-                                // TODO: try to do it with as few calls to `write` as possible (see below)
-                                for key_field in key_fields {
-                                    hasher.write(key_field);
-                                }
-                                let key = hasher.digest128();
-                                // TODO: don't hash all of it -> exclude the key fields
-                                // in order to still be efficient and do as few `write` calls as possible
-                                // consider using `csv_record.range(...)` method
-                                let hash_record = xxh3_128(csv_record.as_slice());
+                                let key = csv_record.hash_key_fields(fields_as_key.as_slice());
+                                let hash_record = csv_record.hash_record();
                                 if self
                                     .sender
                                     .send(
