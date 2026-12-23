@@ -45,7 +45,7 @@ impl<R: Read> CsvHashTaskSenderWithRecycleReceiver<R> {
 }
 
 pub struct CsvHashTaskLineSenders<R: Read> {
-    sender: Sender<CsvLeftRightParseResult<RecordHashWithPosition>>,
+    sender: Sender<Vec<CsvLeftRightParseResult<RecordHashWithPosition>>>,
     sender_total_lines: Sender<u64>,
     sender_csv_reader: Sender<Result<Reader<R>, ParseError>>,
     csv: Csv<R>,
@@ -53,7 +53,7 @@ pub struct CsvHashTaskLineSenders<R: Read> {
 
 impl<R: Read> CsvHashTaskLineSenders<R> {
     pub(crate) fn new(
-        sender: Sender<CsvLeftRightParseResult<RecordHashWithPosition>>,
+        sender: Sender<Vec<CsvLeftRightParseResult<RecordHashWithPosition>>>,
         sender_total_lines: Sender<u64>,
         sender_csv_reader: Sender<Result<Reader<R>, ParseError>>,
         csv: Csv<R>,

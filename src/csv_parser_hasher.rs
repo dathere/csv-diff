@@ -43,14 +43,17 @@ fn max_key_idx(fields_as_key: &[usize]) -> usize {
     fields_as_key.iter().copied().max().unwrap_or(0)
 }
 
+// Sending records one by one makes channel synchronization a bottleneck.
+const SEND_BATCH_SIZE: usize = 256;
+
 pub(crate) struct CsvParserHasherLinesSender<T> {
-    sender: Sender<T>,
+    sender: Sender<Vec<T>>,
     sender_total_lines: Sender<u64>,
 }
 
 impl CsvParserHasherLinesSender<CsvLeftRightParseResult<RecordHashWithPosition>> {
     pub fn new(
-        sender: Sender<CsvLeftRightParseResult<RecordHashWithPosition>>,
+        sender: Sender<Vec<CsvLeftRightParseResult<RecordHashWithPosition>>>,
         sender_total_lines: Sender<u64>,
     ) -> Self {
         Self {
@@ -82,6 +85,7 @@ impl CsvParserHasherLinesSender<CsvLeftRightParseResult<RecordHashWithPosition>>
             //     .filter(|x| !primary_key_columns.contains(x))
             //     .collect();
 
+            let mut batch = Vec::with_capacity(SEND_BATCH_SIZE);
             let mut line = 1;
             loop {
                 check_key_in_range(&csv_record, max_key_idx)?;
@@ -90,21 +94,25 @@ impl CsvParserHasherLinesSender<CsvLeftRightParseResult<RecordHashWithPosition>>
                 // TODO: don't hash all of it -> exclude the key fields (see below)
                 let hash_record = csv_record.hash_record();
                 let pos = csv_record.position().expect("a record position");
-                self.sender
-                    .send(
-                        T::new(RecordHashWithPosition::new(
-                            key,
-                            hash_record,
-                            Position::new(pos.byte(), pos.line()),
-                        ))
-                        .into_payload(),
-                    )
-                    .unwrap();
+                batch.push(
+                    T::new(RecordHashWithPosition::new(
+                        key,
+                        hash_record,
+                        Position::new(pos.byte(), pos.line()),
+                    ))
+                    .into_payload(),
+                );
+                if batch.len() == SEND_BATCH_SIZE {
+                    let full_batch =
+                        std::mem::replace(&mut batch, Vec::with_capacity(SEND_BATCH_SIZE));
+                    self.sender.send(full_batch).unwrap();
+                }
                 line += 1;
                 if !csv_reader.read_byte_record(&mut csv_record)? {
                     break;
                 }
             }
+            self.sender.send(batch).unwrap();
             self.sender_total_lines.send(line).unwrap();
         } else {
             self.sender_total_lines.send(0).unwrap();

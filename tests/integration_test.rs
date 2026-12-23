@@ -13,6 +13,50 @@ mod integration_test {
     use pretty_assertions::assert_eq;
     use std::{error::Error, io::Cursor};
 
+    // Rows are sent for comparison in batches of 256.
+    #[test]
+    fn local_diff_finds_first_and_last_row_around_batch_boundaries() -> Result<(), Box<dyn Error>> {
+        for rows in [2u64, 255, 256, 257, 512, 600] {
+            let csv = |changed: &str| {
+                let mut csv = String::from("id,value\n");
+                for id in 1..=rows {
+                    let value = if id == 1 || id == rows { changed } else { "x" };
+                    csv.push_str(&format!("{id},{value}\n"));
+                }
+                csv
+            };
+            let (left, right) = (csv("old"), csv("new"));
+
+            #[cfg(feature = "rayon-threads")]
+            let csv_diff = csv_diff::csv_diff::CsvByteDiffLocal::new()?;
+            #[cfg(not(feature = "rayon-threads"))]
+            let csv_diff = csv_diff::csv_diff::CsvByteDiffLocal::new();
+
+            let mut diff_res = csv_diff.diff(
+                Csv::with_reader_seek(left.as_bytes()),
+                Csv::with_reader_seek(right.as_bytes()),
+            )?;
+            diff_res.sort_by_line();
+
+            let modified = |id: u64| {
+                let id_str = id.to_string();
+                DiffByteRecord::Modify {
+                    delete: ByteRecordLineInfo::new(
+                        csv::ByteRecord::from(vec![id_str.as_str(), "old"]),
+                        id + 1,
+                    ),
+                    add: ByteRecordLineInfo::new(
+                        csv::ByteRecord::from(vec![id_str.as_str(), "new"]),
+                        id + 1,
+                    ),
+                    field_indices: vec![1],
+                }
+            };
+            assert_eq!(diff_res.as_slice(), &[modified(1), modified(rows)]);
+        }
+        Ok(())
+    }
+
     #[cfg(feature = "rayon-threads")]
     #[test]
     fn create_default_instance_and_diff_with_cursor() -> Result<(), Box<dyn Error>> {

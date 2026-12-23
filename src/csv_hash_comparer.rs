@@ -1,5 +1,5 @@
 use crate::csv_headers::*;
-use crate::csv_parse_result::{CsvLeftRightParseResult, RecordHash, RecordHashWithPosition};
+use crate::csv_parse_result::{CsvLeftRightParseResult, RecordHashWithPosition};
 use crate::csv_parser_hasher::HashMapValue;
 use crate::diff_result::*;
 use crate::diff_row::*;
@@ -157,10 +157,7 @@ impl<R: Read + std::io::Seek> CsvHashComparer<R> {
                                 if record_hash_left != *record_hash_right {
                                     *hash_map_val = HashMapValue::Modified(pos_left, *pos_right);
                                 } else {
-                                    *hash_map_val = HashMapValue::Equal(
-                                        left_record_res.record_hash,
-                                        RecordHash::new(key, *record_hash_right),
-                                    );
+                                    *hash_map_val = HashMapValue::Equal((), ());
                                 }
                             }
                         }
@@ -232,10 +229,7 @@ impl<R: Read + std::io::Seek> CsvHashComparer<R> {
                                 if *record_hash_left != record_hash_right {
                                     *hash_map_val = HashMapValue::Modified(*pos_left, pos_right);
                                 } else {
-                                    *hash_map_val = HashMapValue::Equal(
-                                        RecordHash::new(key, *record_hash_left),
-                                        right_record_res.record_hash,
-                                    );
+                                    *hash_map_val = HashMapValue::Equal((), ());
                                 }
                             }
                         }
