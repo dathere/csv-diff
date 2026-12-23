@@ -1,7 +1,9 @@
+use crate::csv_diff::DuplicateKeyCheck;
 use std::io::{Cursor, Read, Seek};
 
 pub struct Csv<R> {
     csv_reader: csv::Reader<R>,
+    pub(crate) duplicate_key_check: DuplicateKeyCheck,
 }
 
 impl<R: Read + Seek + Send> Csv<R> {
@@ -42,6 +44,7 @@ Ok(())
     pub fn with_reader_seek<RSeek: CsvReadSeek<R>>(reader: RSeek) -> Self {
         Self {
             csv_reader: csv::Reader::from_reader(reader.into_read_seek()),
+            duplicate_key_check: DuplicateKeyCheck::Off,
         }
     }
 }
@@ -50,6 +53,7 @@ impl<R: Read> Csv<R> {
     pub fn with_reader(reader: R) -> Self {
         Self {
             csv_reader: csv::Reader::from_reader(reader),
+            duplicate_key_check: DuplicateKeyCheck::Off,
         }
     }
 }
@@ -59,6 +63,10 @@ impl<R> Csv<R> {
         self.csv_reader
     }
 
+    pub(crate) fn into_parts(self) -> (csv::Reader<R>, DuplicateKeyCheck) {
+        (self.csv_reader, self.duplicate_key_check)
+    }
+
     pub(crate) fn csv_reader_mut(&mut self) -> &mut csv::Reader<R> {
         &mut self.csv_reader
     }
@@ -66,7 +74,10 @@ impl<R> Csv<R> {
 
 impl<R> From<csv::Reader<R>> for Csv<R> {
     fn from(rdr: csv::Reader<R>) -> Self {
-        Self { csv_reader: rdr }
+        Self {
+            csv_reader: rdr,
+            duplicate_key_check: DuplicateKeyCheck::Off,
+        }
     }
 }
 

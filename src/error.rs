@@ -37,6 +37,13 @@ pub enum CsvDiffError {
         column: usize,
         len: usize,
     },
+    /// A primary key occurs more than once in one CSV. Only reported for a side that has
+    /// [`DuplicateKeyCheck::On`](crate::csv_diff::DuplicateKeyCheck::On).
+    ///
+    /// `line` is the line of the first repeat within that CSV, so it is the same on every run.
+    /// When both CSVs contain duplicates, which `side` is reported is unspecified.
+    #[error("duplicate primary key in the {side} CSV at line {line}")]
+    DuplicateKey { side: Side, line: u64 },
 }
 
 /// Errors produced by a parser, before it is known which side they belong to.
@@ -47,6 +54,9 @@ pub(crate) enum ParseError {
         line: u64,
         column: usize,
         len: usize,
+    },
+    DuplicateKey {
+        line: u64,
     },
 }
 
@@ -68,7 +78,35 @@ impl ParseError {
                     len,
                 }
             }
+            ParseError::DuplicateKey { line } => CsvDiffError::DuplicateKey { side, line },
         }
+    }
+}
+
+/// Remembers every primary key of one side, if duplicate key detection is enabled.
+pub(crate) struct SeenKeys(Option<ahash::AHashSet<u128>>);
+
+impl SeenKeys {
+    pub(crate) fn new(check: crate::csv_diff::DuplicateKeyCheck) -> Self {
+        use crate::csv_diff::DuplicateKeyCheck;
+        Self(match check {
+            DuplicateKeyCheck::Off => None,
+            DuplicateKeyCheck::On { capacity_hint } => Some(ahash::AHashSet::with_capacity(
+                capacity_hint.unwrap_or_default(),
+            )),
+        })
+    }
+
+    #[inline]
+    pub(crate) fn check(&mut self, key: u128, record: &csv::ByteRecord) -> Result<(), ParseError> {
+        if let Some(seen) = &mut self.0 {
+            if !seen.insert(key) {
+                return Err(ParseError::DuplicateKey {
+                    line: record.position().map_or(0, |p| p.line()),
+                });
+            }
+        }
+        Ok(())
     }
 }
 
@@ -103,5 +141,23 @@ mod tests {
             }
             other => panic!("expected KeyColumnOutOfRange, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn seen_keys_reports_only_a_repeated_key_and_only_when_on() {
+        use crate::csv_diff::DuplicateKeyCheck;
+        let record = csv::ByteRecord::from(vec!["a"]);
+        let mut off = SeenKeys::new(DuplicateKeyCheck::Off);
+        assert!(off.check(1, &record).is_ok());
+        assert!(off.check(1, &record).is_ok());
+        let mut on = SeenKeys::new(DuplicateKeyCheck::On {
+            capacity_hint: Some(2),
+        });
+        assert!(on.check(1, &record).is_ok());
+        assert!(on.check(2, &record).is_ok());
+        assert!(matches!(
+            on.check(1, &record),
+            Err(ParseError::DuplicateKey { .. })
+        ));
     }
 }

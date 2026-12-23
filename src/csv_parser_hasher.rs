@@ -9,7 +9,7 @@ use crate::csv_parse_result::{
     CsvByteRecordWithHash, CsvLeftRightParseResult, CsvParseResult, CsvParseResultLeft,
     CsvParseResultRight, Position, RecordHash, RecordHashWithPosition,
 };
-use crate::error::{check_key_in_range, ParseError};
+use crate::error::{check_key_in_range, ParseError, SeenKeys};
 
 impl<R> CsvParseResult<CsvLeftRightParseResult<R>, R> for CsvParseResultLeft<R> {
     #[inline]
@@ -66,7 +66,8 @@ impl CsvParserHasherLinesSender<CsvLeftRightParseResult<RecordHashWithPosition>>
         csv: Csv<R>,
         primary_key_columns: &HashSet<usize>,
     ) -> Result<csv::Reader<R>, ParseError> {
-        let mut csv_reader: Reader<R> = csv.into_csv_reader();
+        let (mut csv_reader, duplicate_key_check): (Reader<R>, _) = csv.into_parts();
+        let mut seen_keys = SeenKeys::new(duplicate_key_check);
         let mut csv_record = csv::ByteRecord::new();
         // read first record in order to get the number of fields
         if csv_reader.read_byte_record(&mut csv_record)? {
@@ -85,6 +86,7 @@ impl CsvParserHasherLinesSender<CsvLeftRightParseResult<RecordHashWithPosition>>
             loop {
                 check_key_in_range(&csv_record, max_key_idx)?;
                 let key = csv_record.hash_key_fields(fields_as_key.as_slice());
+                seen_keys.check(key, &csv_record)?;
                 // TODO: don't hash all of it -> exclude the key fields (see below)
                 let hash_record = csv_record.hash_record();
                 let pos = csv_record.position().expect("a record position");
@@ -128,7 +130,8 @@ impl CsvParserHasherSender<CsvLeftRightParseResult<CsvByteRecordWithHash>> {
         primary_key_columns: &HashSet<usize>,
         receiver_csv_recycle: Receiver<csv::ByteRecord>,
     ) {
-        let mut csv_reader: Reader<R> = csv.into_csv_reader();
+        let (mut csv_reader, duplicate_key_check): (Reader<R>, _) = csv.into_parts();
+        let mut seen_keys = SeenKeys::new(duplicate_key_check);
         let mut csv_record = csv::ByteRecord::new();
         let fields_as_key: Vec<_> = primary_key_columns.iter().copied().collect();
         let max_key_idx = max_key_idx(&fields_as_key);
@@ -139,9 +142,12 @@ impl CsvParserHasherSender<CsvLeftRightParseResult<CsvByteRecordWithHash>> {
         loop {
             match csv_reader.read_byte_record(&mut csv_record) {
                 Ok(true) => {
-                    let payload = match check_key_in_range(&csv_record, max_key_idx) {
-                        Ok(()) => {
-                            let key = csv_record.hash_key_fields(fields_as_key.as_slice());
+                    let key = check_key_in_range(&csv_record, max_key_idx).and_then(|()| {
+                        let key = csv_record.hash_key_fields(fields_as_key.as_slice());
+                        seen_keys.check(key, &csv_record).map(|()| key)
+                    });
+                    let payload = match key {
+                        Ok(key) => {
                             let hash_record = csv_record.hash_record();
                             CsvByteRecordWithHash::new(
                                 Ok(csv_record),
