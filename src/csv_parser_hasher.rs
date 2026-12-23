@@ -130,8 +130,7 @@ impl CsvParserHasherSender<CsvLeftRightParseResult<CsvByteRecordWithHash>> {
         primary_key_columns: &HashSet<usize>,
         receiver_csv_recycle: Receiver<csv::ByteRecord>,
     ) {
-        let (mut csv_reader, duplicate_key_check): (Reader<R>, _) = csv.into_parts();
-        let mut seen_keys = SeenKeys::new(duplicate_key_check);
+        let mut csv_reader: Reader<R> = csv.into_csv_reader();
         let mut csv_record = csv::ByteRecord::new();
         let fields_as_key: Vec<_> = primary_key_columns.iter().copied().collect();
         let max_key_idx = max_key_idx(&fields_as_key);
@@ -142,10 +141,8 @@ impl CsvParserHasherSender<CsvLeftRightParseResult<CsvByteRecordWithHash>> {
         loop {
             match csv_reader.read_byte_record(&mut csv_record) {
                 Ok(true) => {
-                    let key = check_key_in_range(&csv_record, max_key_idx).and_then(|()| {
-                        let key = csv_record.hash_key_fields(fields_as_key.as_slice());
-                        seen_keys.check(key, &csv_record).map(|()| key)
-                    });
+                    let key = check_key_in_range(&csv_record, max_key_idx)
+                        .map(|()| csv_record.hash_key_fields(fields_as_key.as_slice()));
                     let payload = match key {
                         Ok(key) => {
                             let hash_record = csv_record.hash_record();

@@ -91,9 +91,14 @@ impl SeenKeys {
         use crate::csv_diff::DuplicateKeyCheck;
         Self(match check {
             DuplicateKeyCheck::Off => None,
-            DuplicateKeyCheck::On { capacity_hint } => Some(ahash::AHashSet::with_capacity(
-                capacity_hint.unwrap_or_default(),
-            )),
+            DuplicateKeyCheck::On { capacity_hint } => {
+                let mut seen = ahash::AHashSet::new();
+                if let Some(capacity) = capacity_hint {
+                    // a hint is only an optimization; it must never abort the diff
+                    let _ = seen.try_reserve(capacity);
+                }
+                Some(seen)
+            }
         })
     }
 

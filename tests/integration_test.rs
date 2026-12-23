@@ -347,6 +347,32 @@ mod integration_test {
 
     #[cfg(feature = "rayon-threads")]
     #[test]
+    fn duplicate_key_check_ignores_an_unallocatable_capacity_hint() -> Result<(), Box<dyn Error>> {
+        let csv_left = "id,v\n1,a\n1,b";
+        let csv_right = "id,v\n1,a";
+        let huge = DuplicateKeyCheck::On {
+            capacity_hint: Some(usize::MAX),
+        };
+        let (local, streaming) =
+            diff_with_duplicate_key_checks(csv_left, csv_right, &[0], huge, huge)?;
+        assert_duplicate_key(local, Side::Left, 3);
+        assert_duplicate_key(streaming, Side::Left, 3);
+        Ok(())
+    }
+
+    #[cfg(feature = "rayon-threads")]
+    #[test]
+    fn duplicate_empty_keys_are_duplicates() -> Result<(), Box<dyn Error>> {
+        let csv_left = "id,v\n,a\n,b";
+        let csv_right = "id,v\n,a";
+        let (local, streaming) = diff_with_duplicate_key_checks(csv_left, csv_right, &[0], ON, ON)?;
+        assert_duplicate_key(local, Side::Left, 3);
+        assert_duplicate_key(streaming, Side::Left, 3);
+        Ok(())
+    }
+
+    #[cfg(feature = "rayon-threads")]
+    #[test]
     fn streaming_create_default_instance_and_diff_without_cursor() -> Result<(), Box<dyn Error>> {
         let csv_diff = csv_diff::csv_diff::CsvByteDiff::new()?;
         let csv_left = "\

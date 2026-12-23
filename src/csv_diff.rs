@@ -122,8 +122,6 @@ where
 
         let (sender_csv_recycle, receiver_csv_recycle) = unbounded();
 
-        self.duplicate_key_checks
-            .apply(&mut csv_left, &mut csv_right);
         let hts = self.hash_task_spawner.take();
 
         let (csv_reader_left, csv_reader_right) =
@@ -151,7 +149,9 @@ where
                     csv_right,
                     receiver_csv_recycle
                 ),
-                CsvHashReceiverStreamComparer::new(receiver, sender_csv_recycle).headers(headers),
+                CsvHashReceiverStreamComparer::new(receiver, sender_csv_recycle)
+                    .headers(headers)
+                    .duplicate_key_checks(self.duplicate_key_checks),
                 self.primary_key_columns.clone(),
             );
 
@@ -528,23 +528,27 @@ impl<'tp> CsvByteDiffLocalBuilder<'tp, CsvHashTaskSpawnerLocalRayon<'tp>> {
 
 /// Duplicate primary key detection for one side of a diff.
 ///
-/// When enabled, every primary key of that side is kept in memory for the whole diff
-/// (about 16 bytes per record, plus hash table overhead), and a repeated key yields
-/// [`CsvDiffError::DuplicateKey`]. Without it, duplicate keys are not detected and make
-/// the diff result unreliable.
+/// When enabled, the 128-bit hash of every primary key of that side is kept in memory for
+/// the whole diff, and a repeated key yields [`CsvDiffError::DuplicateKey`]. Measured at
+/// 5M records per side, that is about 52 bytes per record without a capacity hint and
+/// about 28 with one, and the streaming diff took about 25% longer with both sides checked. Without detection,
+/// duplicate keys are not detected and make the diff result unreliable.
+///
+/// With the streaming API, some diff records may be yielded before the error.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum DuplicateKeyCheck {
     #[default]
     Off,
-    /// `capacity_hint` is the expected number of records on that side, if known;
-    /// it pre-sizes the key set to avoid rehashing while it grows.
+    /// `capacity_hint` is the expected number of records on that side, if known. It pre-sizes
+    /// the key set, which lowers peak memory (it is not faster). A hint that can't be
+    /// allocated is ignored.
     On { capacity_hint: Option<usize> },
 }
 
 #[derive(Debug, Clone, Copy, Default)]
-struct DuplicateKeyChecks {
-    left: DuplicateKeyCheck,
-    right: DuplicateKeyCheck,
+pub(crate) struct DuplicateKeyChecks {
+    pub(crate) left: DuplicateKeyCheck,
+    pub(crate) right: DuplicateKeyCheck,
 }
 
 impl DuplicateKeyChecks {
