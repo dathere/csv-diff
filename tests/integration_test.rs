@@ -7,6 +7,7 @@ mod integration_test {
     };
     #[cfg(not(feature = "rayon-threads"))]
     use csv_diff::diff_result::DiffByteRecords;
+    use csv_diff::diff_result::DiffByteRecordsIterator;
     use csv_diff::diff_row::{ByteRecordLineInfo, DiffByteRecord};
     #[cfg(feature = "rayon-threads")]
     use csv_diff::{csv_diff::DuplicateKeyCheck, CsvDiffError, Side};
@@ -130,6 +131,107 @@ mod integration_test {
             assert_eq!(diff_res.as_slice(), &[modified(1), modified(rows)]);
         }
         Ok(())
+    }
+
+    fn streaming_diff(has_headers: bool, left: String, right: String) -> DiffByteRecordsIterator {
+        #[cfg(feature = "rayon-threads")]
+        let builder = csv_diff::csv_diff::CsvByteDiffBuilder::new();
+        #[cfg(not(feature = "rayon-threads"))]
+        let builder = csv_diff::csv_diff::CsvByteDiffBuilder::<CsvHashTaskSpawnerStdThreads>::new(
+            CsvHashTaskSpawnerBuilderStdThreads::new(),
+        );
+        let csv = |data: String| -> Csv<Cursor<String>> {
+            csv::ReaderBuilder::new()
+                .has_headers(has_headers)
+                .from_reader(Cursor::new(data))
+                .into()
+        };
+        builder
+            .build()
+            .expect("valid builder")
+            .diff(csv(left), csv(right))
+    }
+
+    #[test]
+    fn streaming_diff_finds_first_and_last_row_around_batch_boundaries(
+    ) -> Result<(), Box<dyn Error>> {
+        for rows in [1u64, 2, 255, 256, 257, 512, 600] {
+            let csv = |changed: &str| {
+                let mut csv = String::from("id,value\n");
+                for id in 1..=rows {
+                    let value = if id == 1 || id == rows { changed } else { "x" };
+                    csv.push_str(&format!("{id},{value}\n"));
+                }
+                csv
+            };
+            let mut diff_res =
+                streaming_diff(true, csv("old"), csv("new")).try_to_diff_byte_records()?;
+            diff_res.sort_by_line();
+
+            let modified_lines: Vec<_> = diff_res
+                .iter()
+                .map(|diff| match diff {
+                    DiffByteRecord::Modify { delete, add, .. } => (delete.line(), add.line()),
+                    other => panic!("expected a modified row, got {other:?}"),
+                })
+                .collect();
+            let mut expected = vec![(2, 2), (rows + 1, rows + 1)];
+            expected.dedup();
+            assert_eq!(modified_lines, expected, "{rows} rows");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn streaming_diff_compares_all_rows_before_an_error() {
+        const ROWS: u64 = 600;
+        for bad_row in [1, 2, 256, 257, 300, 600] {
+            let csv = |bad_row: Option<u64>| -> String {
+                (1..=ROWS)
+                    .map(|id| match bad_row {
+                        Some(bad) if bad == id => format!("{id},x,surplus\n"),
+                        _ => format!("{id},x\n"),
+                    })
+                    .collect()
+            };
+            let left = format!("id,value\n{}", csv(Some(bad_row)));
+            let right = format!("id,value\n{}", csv(None));
+
+            let mut errors = 0;
+            let mut added_lines = Vec::new();
+            for diff in streaming_diff(true, left, right) {
+                match diff {
+                    Ok(DiffByteRecord::Add(added)) => added_lines.push(added.line()),
+                    Ok(other) => panic!("expected only added rows, got {other:?}"),
+                    Err(_) => errors += 1,
+                }
+            }
+            added_lines.sort_unstable();
+
+            assert_eq!(errors, 1, "error in row {bad_row}");
+            // the left CSV ends at the error, so only rows from there on have no counterpart
+            let expected: Vec<_> = (bad_row + 1..=ROWS + 1).collect();
+            assert_eq!(added_lines, expected, "error in row {bad_row}");
+        }
+    }
+
+    // Each CSV fits into one batch. With more rows, the first two batches can be from the same CSV.
+    #[test]
+    fn streaming_diff_without_headers_uses_larger_column_count() {
+        for rows in [1, 2, 200] {
+            let two: String = (0..rows).map(|id| format!("{id},x\n")).collect();
+            let three: String = (0..rows).map(|id| format!("{id},x,y\n")).collect();
+            for (left, right, expected) in [
+                (&two, &three, Some(3)),
+                (&three, &two, Some(3)),
+                (&two, &String::new(), Some(2)),
+                (&String::new(), &three, Some(3)),
+                (&String::new(), &String::new(), None),
+            ] {
+                let diff = streaming_diff(false, left.clone(), right.clone());
+                assert_eq!(diff.num_columns(), expected, "{rows} rows");
+            }
+        }
     }
 
     // The rows exceed the capacity of the channel between parsers and comparison,

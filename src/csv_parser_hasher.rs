@@ -7,7 +7,8 @@ use crate::csv::Csv;
 use crate::csv_hasher::CsvHasherExt;
 use crate::csv_parse_result::{
     CsvByteRecordWithHash, CsvLeftRightParseResult, CsvParseResult, CsvParseResultLeft,
-    CsvParseResultRight, Position, RecordHash, RecordHashWithPosition,
+    CsvParseResultRight, ParseResultBatch, Position, RecordHash, RecordHashWithPosition,
+    RecycleBatch,
 };
 use crate::error::{check_key_in_range, ParseError, SeenKeys};
 
@@ -52,7 +53,10 @@ fn max_key_idx(sorted_fields_as_key: &[usize]) -> usize {
 }
 
 // Sending records one by one makes channel synchronization a bottleneck.
-const SEND_BATCH_SIZE: usize = 256;
+pub(crate) const SEND_BATCH_SIZE: usize = 256;
+
+// Limits memory usage, when the parsers are faster than the comparison.
+pub(crate) const MAX_QUEUED_ROWS: usize = 10_000;
 
 pub(crate) struct CsvParserHasherLinesSender<T> {
     sender: Sender<Vec<T>>,
@@ -133,8 +137,8 @@ pub(crate) struct CsvParserHasherSender<T> {
     sender: Sender<T>,
 }
 
-impl CsvParserHasherSender<CsvLeftRightParseResult<CsvByteRecordWithHash>> {
-    pub fn new(sender: Sender<CsvLeftRightParseResult<CsvByteRecordWithHash>>) -> Self {
+impl CsvParserHasherSender<ParseResultBatch> {
+    pub fn new(sender: Sender<ParseResultBatch>) -> Self {
         Self { sender }
     }
     pub fn parse_and_hash<
@@ -144,12 +148,14 @@ impl CsvParserHasherSender<CsvLeftRightParseResult<CsvByteRecordWithHash>> {
         &mut self,
         csv: Csv<R>,
         primary_key_columns: &HashSet<usize>,
-        receiver_csv_recycle: Receiver<csv::ByteRecord>,
+        receiver_csv_recycle: Receiver<RecycleBatch>,
     ) {
         let mut csv_reader: Reader<R> = csv.into_csv_reader();
         let mut csv_record = csv::ByteRecord::new();
         let fields_as_key = sorted_key_columns(primary_key_columns);
         let max_key_idx = max_key_idx(&fields_as_key);
+        let mut batch = Vec::with_capacity(SEND_BATCH_SIZE);
+        let mut recycled_records = RecycleBatch::new();
         // TODO: maybe use this in order to only hash fields that are values and not act
         // as primary keys. We should probably only do this, if primary key field indices are
         // contiguous, because otherwise we will have multiple calls to our hashing function,
@@ -170,14 +176,22 @@ impl CsvParserHasherSender<CsvLeftRightParseResult<CsvByteRecordWithHash>> {
                         Err(e) => CsvByteRecordWithHash::new(Err(e), RecordHash::new(0, 0)),
                     };
                     let is_err = payload.byte_record.is_err();
-                    // when the receiver is gone, it doesn't make sense to continue here
-                    if self.sender.send(T::new(payload).into_payload()).is_err() || is_err {
+                    batch.push(T::new(payload).into_payload());
+                    if is_err {
                         break;
+                    }
+                    if batch.len() == SEND_BATCH_SIZE {
+                        let full_batch =
+                            std::mem::replace(&mut batch, Vec::with_capacity(SEND_BATCH_SIZE));
+                        // when the receiver is gone, it doesn't make sense to continue here
+                        if self.sender.send(full_batch).is_err() {
+                            return;
+                        }
                     }
                 }
                 Ok(false) => break,
                 Err(e) => {
-                    let _ = self.sender.send(
+                    batch.push(
                         T::new(CsvByteRecordWithHash::new(
                             Err(e.into()),
                             RecordHash::new(0, 0),
@@ -187,9 +201,14 @@ impl CsvParserHasherSender<CsvLeftRightParseResult<CsvByteRecordWithHash>> {
                     break;
                 }
             }
-            csv_record = receiver_csv_recycle
-                .try_recv()
-                .unwrap_or_else(|_| csv::ByteRecord::new());
+            if recycled_records.is_empty() {
+                recycled_records = receiver_csv_recycle.try_recv().unwrap_or_default();
+            }
+            csv_record = recycled_records.pop().unwrap_or_default();
+        }
+        if !batch.is_empty() {
+            // if the receiver is gone, nobody is interested in the remaining rows
+            let _ = self.sender.send(batch);
         }
     }
 }

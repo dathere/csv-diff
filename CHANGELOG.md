@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Improve performance and reduce peak memory usage of `CsvByteDiffLocal` by sending records in batches and no longer storing hashes of equal records.
+- Improve performance of `CsvByteDiff` by sending rows in batches of 256. With a slow input, rows are only compared once a batch is full or the input ends. If both CSVs have no headers, `CsvByteDiff::diff` returns after the first two batches instead of the first two rows.
 
 ### Fixed
 - `CsvByteDiffLocal` returns an error instead of panicking, when a CSV can't be re-read after it has been hashed. If a CSV got shorter in the meantime, this is now an error as well, instead of a wrong result with empty records.
