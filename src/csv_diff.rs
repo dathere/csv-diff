@@ -723,7 +723,7 @@ where
         receiver_total_lines_right: Receiver<u64>,
         receiver_csv_reader_left: Receiver<Result<Reader<R>, ParseError>>,
         receiver_csv_reader_right: Receiver<Result<Reader<R>, ParseError>>,
-        receiver: Receiver<CsvLeftRightParseResult<RecordHashWithPosition>>,
+        receiver: Receiver<Vec<CsvLeftRightParseResult<RecordHashWithPosition>>>,
     ) -> Result<DiffByteRecords, CsvDiffError>
     where
         R: Read + Seek + Send,
@@ -761,7 +761,10 @@ where
             csv_reader_left_for_diff_seek,
             csv_reader_right_for_diff_seek,
         );
-        Ok(csv_hash_comparer.compare_csv_left_right_parse_result(receiver)?)
+        Ok(
+            csv_hash_comparer
+                .compare_csv_left_right_parse_result(receiver.into_iter().flatten())?,
+        )
     }
 }
 

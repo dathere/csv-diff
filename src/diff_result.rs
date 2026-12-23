@@ -1,6 +1,6 @@
 use crate::{
     csv_headers::{Headers, HeadersParsed},
-    csv_parse_result::{CsvByteRecordWithHash, CsvLeftRightParseResult, Position, RecordHash},
+    csv_parse_result::{CsvByteRecordWithHash, CsvLeftRightParseResult, Position},
     csv_parser_hasher::HashMapValue,
     diff_row::*,
     error::{CsvDiffError, ParseError, SeenKeys, Side},
@@ -446,7 +446,7 @@ impl DiffByteRecordsIntoIterator {
     }
 }
 
-pub(crate) type CsvHashValueMap = HashMap<u128, HashMapValue<Position, RecordHash>>;
+pub(crate) type CsvHashValueMap = HashMap<u128, HashMapValue<Position, ()>>;
 pub(crate) type CsvByteRecordValueMap = HashMap<u128, HashMapValue<csv::ByteRecord>>;
 
 struct MaxCapacityThreshold(usize);

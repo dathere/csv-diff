@@ -5,7 +5,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
-- None
+
+### Changed
+- Improve performance and reduce peak memory usage of `CsvByteDiffLocal` by sending records in batches and no longer storing hashes of equal records.
 
 ## 0.1.2 (23. December, 2025)
 
