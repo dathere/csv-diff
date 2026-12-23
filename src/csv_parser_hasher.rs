@@ -5,11 +5,11 @@ use std::io::{Read, Seek};
 
 use crate::csv::Csv;
 use crate::csv_hasher::CsvHasherExt;
-use crate::error::{check_key_in_range, ParseError};
 use crate::csv_parse_result::{
     CsvByteRecordWithHash, CsvLeftRightParseResult, CsvParseResult, CsvParseResultLeft,
     CsvParseResultRight, Position, RecordHash, RecordHashWithPosition,
 };
+use crate::error::{check_key_in_range, ParseError};
 
 impl<R> CsvParseResult<CsvLeftRightParseResult<R>, R> for CsvParseResultLeft<R> {
     #[inline]

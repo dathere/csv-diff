@@ -231,7 +231,8 @@ mod integration_test {
             Csv::with_reader(csv_right.as_bytes()),
         );
 
-        let diff_rows_actual: Vec<DiffByteRecord> = diff_res.collect::<csv_diff::Result<Vec<_>>>()?;
+        let diff_rows_actual: Vec<DiffByteRecord> =
+            diff_res.collect::<csv_diff::Result<Vec<_>>>()?;
 
         let diff_rows_expected = vec![DiffByteRecord::Modify {
             delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),

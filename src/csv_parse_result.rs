@@ -63,7 +63,10 @@ pub struct CsvByteRecordWithHash {
 
 impl CsvByteRecordWithHash {
     #[inline]
-    pub(crate) fn new(byte_record: Result<csv::ByteRecord, ParseError>, record_hash: RecordHash) -> Self {
+    pub(crate) fn new(
+        byte_record: Result<csv::ByteRecord, ParseError>,
+        record_hash: RecordHash,
+    ) -> Self {
         Self {
             byte_record,
             record_hash,

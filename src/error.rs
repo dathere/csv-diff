@@ -39,7 +39,11 @@ pub enum CsvDiffError {
 #[derive(Debug)]
 pub(crate) enum ParseError {
     Csv(csv::Error),
-    KeyColumnOutOfRange { line: u64, column: usize, len: usize },
+    KeyColumnOutOfRange {
+        line: u64,
+        column: usize,
+        len: usize,
+    },
 }
 
 impl From<csv::Error> for ParseError {
@@ -78,5 +82,22 @@ pub(crate) fn check_key_in_range(
             column: max_key_idx,
             len: record.len(),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn check_key_in_range_rejects_index_past_the_last_field() {
+        let record = csv::ByteRecord::from(vec!["a", "b"]);
+        assert!(check_key_in_range(&record, 1).is_ok());
+        match check_key_in_range(&record, 2) {
+            Err(ParseError::KeyColumnOutOfRange { column, len, .. }) => {
+                assert_eq!((column, len), (2, 2));
+            }
+            other => panic!("expected KeyColumnOutOfRange, got {other:?}"),
+        }
     }
 }

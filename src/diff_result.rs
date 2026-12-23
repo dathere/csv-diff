@@ -647,7 +647,8 @@ impl Iterator for DiffByteRecordsIterator {
                     byte_record: Err(byte_record_left_err),
                     ..
                 }) => {
-                    self.buf.push_back(Err(byte_record_left_err.with_side(Side::Left)));
+                    self.buf
+                        .push_back(Err(byte_record_left_err.with_side(Side::Left)));
                     break;
                 }
                 CsvLeftRightParseResult::Right(CsvByteRecordWithHash {
