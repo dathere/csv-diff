@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Cargo.lock is not committed, so resolve dependencies that support the
+  # rust-version in Cargo.toml (needed for the MSRV job).
+  CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
+
+jobs:
+  test:
+    name: test (${{ matrix.toolchain }}, ${{ matrix.features.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 1.88 is the MSRV (rust-version in Cargo.toml).
+        toolchain: [stable, "1.88"]
+        # rayon-threads and crossbeam-threads are mutually exclusive, so
+        # --all-features does not build; test each one on its own.
+        features:
+          - name: rayon-threads
+            flags: ""
+          - name: crossbeam-threads
+            flags: --no-default-features --features crossbeam-threads
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: ${{ matrix.toolchain }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test ${{ matrix.features.flags }}
+
+  lint:
+    name: lint (${{ matrix.features.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        features:
+          - name: rayon-threads
+            flags: ""
+          - name: crossbeam-threads
+            flags: --no-default-features --features crossbeam-threads
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: stable
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo fmt --check
+      # Existing clippy and rustdoc warnings are not yet denied; only errors fail.
+      - run: cargo clippy --all-targets ${{ matrix.features.flags }}
+      - run: cargo doc --no-deps ${{ matrix.features.flags }}
+
+  kani:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Same Kani version as the upstream GitLab CI.
+      - uses: model-checking/kani-github-action@f838096619a707b0f6b2118cf435eaccfa33e51f # v1.1
+        with:
+          kani-version: "0.64.0"
