@@ -531,8 +531,9 @@ impl<'tp> CsvByteDiffLocalBuilder<'tp, CsvHashTaskSpawnerLocalRayon<'tp>> {
 /// When enabled, the 128-bit hash of every primary key of that side is kept in memory for
 /// the whole diff, and a repeated key yields [`CsvDiffError::DuplicateKey`]. Measured at
 /// 5M records per side, that is about 52 bytes per record without a capacity hint and
-/// about 28 with one, and the streaming diff took about 25% longer with both sides checked. Without detection,
-/// duplicate keys are not detected and make the diff result unreliable.
+/// about 28 with one, and the streaming diff took about 25% longer with both sides
+/// checked. Without detection, duplicate keys are not detected and make the diff result
+/// unreliable.
 ///
 /// With the streaming API, some diff records may be yielded before the error.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
