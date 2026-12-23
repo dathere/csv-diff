@@ -3,7 +3,7 @@ use crate::{
     csv_parse_result::{CsvByteRecordWithHash, CsvLeftRightParseResult, Position, RecordHash},
     csv_parser_hasher::HashMapValue,
     diff_row::*,
-    error::{CsvDiffError, ParseError, Side},
+    error::{CsvDiffError, ParseError, SeenKeys, Side},
 };
 use ahash::AHashMap as HashMap;
 use crossbeam_channel::{Receiver, Sender};
@@ -490,6 +490,8 @@ pub struct DiffByteRecordsIterator {
     visited_record_count_left: u64,
     visited_record_count_right: u64,
     sender_csv_records_recycle: Sender<csv::ByteRecord>,
+    seen_keys_left: SeenKeys,
+    seen_keys_right: SeenKeys,
 }
 
 impl DiffByteRecordsIterator {
@@ -516,7 +518,20 @@ impl DiffByteRecordsIterator {
             visited_record_count_left: 0,
             visited_record_count_right: 0,
             sender_csv_records_recycle,
+            seen_keys_left: SeenKeys::new(Default::default()),
+            seen_keys_right: SeenKeys::new(Default::default()),
         }
+    }
+
+    // Checked here rather than in the parser threads: slowing down only one parser would let
+    // the other run ahead, and its unmatched records would pile up in this iterator's maps.
+    pub(crate) fn with_duplicate_key_checks(
+        mut self,
+        checks: crate::csv_diff::DuplicateKeyChecks,
+    ) -> Self {
+        self.seen_keys_left = SeenKeys::new(checks.left);
+        self.seen_keys_right = SeenKeys::new(checks.right);
+        self
     }
 
     pub fn headers(&self) -> &HeadersParsed {
@@ -557,6 +572,13 @@ impl Iterator for DiffByteRecordsIterator {
                     byte_record: Ok(byte_record_left),
                     record_hash: record_hash_left,
                 }) => {
+                    if let Err(e) = self
+                        .seen_keys_left
+                        .check(record_hash_left.key, &byte_record_left)
+                    {
+                        self.buf.push_back(Err(e.with_side(Side::Left)));
+                        break;
+                    }
                     self.visited_record_count_left += 1;
                     match self.csv_records_right_map.get_mut(&record_hash_left.key) {
                         Some(hash_map_val) => {
@@ -655,6 +677,13 @@ impl Iterator for DiffByteRecordsIterator {
                     byte_record: Ok(byte_record_right),
                     record_hash: record_hash_right,
                 }) => {
+                    if let Err(e) = self
+                        .seen_keys_right
+                        .check(record_hash_right.key, &byte_record_right)
+                    {
+                        self.buf.push_back(Err(e.with_side(Side::Right)));
+                        break;
+                    }
                     self.visited_record_count_right += 1;
                     match self.csv_records_left_map.get_mut(&record_hash_right.key) {
                         Some(hash_map_val) => {

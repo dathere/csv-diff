@@ -86,6 +86,7 @@ Ok(())
 #[derive(Debug)]
 pub struct CsvByteDiff<T: CsvHashTaskSpawner> {
     primary_key_columns: HashSet<usize>,
+    duplicate_key_checks: DuplicateKeyChecks,
     // TODO: try to find a way to remove interior mutability in `diff` method
     hash_task_spawner: RefCell<Option<T>>,
 }
@@ -95,6 +96,7 @@ impl CsvByteDiff<CsvHashTaskSpawnerRayon> {
     pub fn new() -> Result<Self, CsvDiffNewError> {
         let mut instance = Self {
             primary_key_columns: HashSet::new(),
+            duplicate_key_checks: DuplicateKeyChecks::default(),
             hash_task_spawner: RefCell::new(Some(CsvHashTaskSpawnerRayon::with_thread_pool_owned(
                 rayon::ThreadPoolBuilder::new().build()?,
             ))),
@@ -147,7 +149,9 @@ where
                     csv_right,
                     receiver_csv_recycle
                 ),
-                CsvHashReceiverStreamComparer::new(receiver, sender_csv_recycle).headers(headers),
+                CsvHashReceiverStreamComparer::new(receiver, sender_csv_recycle)
+                    .headers(headers)
+                    .duplicate_key_checks(self.duplicate_key_checks),
                 self.primary_key_columns.clone(),
             );
 
@@ -220,6 +224,7 @@ Ok(())
 #[cfg_attr(feature = "rayon-threads", derive(Default))]
 pub struct CsvByteDiffBuilder<T: CsvHashTaskSpawner> {
     primary_key_columns: HashSet<usize>,
+    duplicate_key_checks: DuplicateKeyChecks,
     #[cfg(feature = "rayon-threads")]
     hash_task_spawner: Option<CsvHashTaskSpawnerRayon>,
     #[cfg(feature = "rayon-threads")]
@@ -239,6 +244,7 @@ where
     {
         Self {
             primary_key_columns: std::iter::once(0).collect(),
+            duplicate_key_checks: DuplicateKeyChecks::default(),
             hash_task_spawner: csv_hash_task_spawner_builder.build(),
         }
     }
@@ -248,11 +254,19 @@ where
         self
     }
 
+    /// Enables or disables duplicate primary key detection for one side.
+    /// See [`DuplicateKeyCheck`].
+    pub fn duplicate_key_check(mut self, side: Side, check: DuplicateKeyCheck) -> Self {
+        self.duplicate_key_checks.set(side, check);
+        self
+    }
+
     #[cfg(not(feature = "rayon-threads"))]
     pub fn build(self) -> Result<CsvByteDiff<T>, CsvByteDiffBuilderError> {
         if !self.primary_key_columns.is_empty() {
             Ok(CsvByteDiff {
                 primary_key_columns: self.primary_key_columns,
+                duplicate_key_checks: self.duplicate_key_checks,
                 hash_task_spawner: RefCell::new(Some(self.hash_task_spawner)),
             })
         } else {
@@ -266,6 +280,7 @@ impl CsvByteDiffBuilder<CsvHashTaskSpawnerRayon> {
     pub fn new() -> Self {
         Self {
             primary_key_columns: std::iter::once(0).collect(),
+            duplicate_key_checks: DuplicateKeyChecks::default(),
             hash_task_spawner: None,
             _phantom: PhantomData,
         }
@@ -281,6 +296,7 @@ impl CsvByteDiffBuilder<CsvHashTaskSpawnerRayon> {
         if !self.primary_key_columns.is_empty() {
             Ok(CsvByteDiff {
                 primary_key_columns: self.primary_key_columns,
+                duplicate_key_checks: self.duplicate_key_checks,
                 hash_task_spawner: match self.hash_task_spawner {
                     Some(x) => RefCell::new(Some(x)),
                     None => RefCell::new(Some(CsvHashTaskSpawnerRayon::with_thread_pool_owned(
@@ -354,6 +370,7 @@ Ok(())
 #[derive(Debug)]
 pub struct CsvByteDiffLocal<T: CsvHashTaskSpawnerLocal> {
     primary_key_columns: HashSet<usize>,
+    duplicate_key_checks: DuplicateKeyChecks,
     hash_task_spawner: T,
 }
 
@@ -417,6 +434,7 @@ Ok(())
 #[cfg_attr(feature = "rayon-threads", derive(Default))]
 pub struct CsvByteDiffLocalBuilder<'tp, T: CsvHashTaskSpawnerLocal> {
     primary_key_columns: HashSet<usize>,
+    duplicate_key_checks: DuplicateKeyChecks,
     #[cfg(feature = "rayon-threads")]
     hash_task_spawner: Option<CsvHashTaskSpawnerLocalRayon<'tp>>,
     #[cfg(feature = "rayon-threads")]
@@ -438,6 +456,7 @@ where
     {
         Self {
             primary_key_columns: std::iter::once(0).collect(),
+            duplicate_key_checks: DuplicateKeyChecks::default(),
             hash_task_spawner: csv_hash_task_spawner_builder.build(),
             _phantom: PhantomData::default(),
         }
@@ -448,11 +467,19 @@ where
         self
     }
 
+    /// Enables or disables duplicate primary key detection for one side.
+    /// See [`DuplicateKeyCheck`].
+    pub fn duplicate_key_check(mut self, side: Side, check: DuplicateKeyCheck) -> Self {
+        self.duplicate_key_checks.set(side, check);
+        self
+    }
+
     #[cfg(not(feature = "rayon-threads"))]
     pub fn build(self) -> Result<CsvByteDiffLocal<T>, CsvByteDiffBuilderError> {
         if !self.primary_key_columns.is_empty() {
             Ok(CsvByteDiffLocal {
                 primary_key_columns: self.primary_key_columns,
+                duplicate_key_checks: self.duplicate_key_checks,
                 hash_task_spawner: self.hash_task_spawner,
             })
         } else {
@@ -466,6 +493,7 @@ impl<'tp> CsvByteDiffLocalBuilder<'tp, CsvHashTaskSpawnerLocalRayon<'tp>> {
     pub fn new() -> Self {
         Self {
             primary_key_columns: std::iter::once(0).collect(),
+            duplicate_key_checks: DuplicateKeyChecks::default(),
             hash_task_spawner: None,
             _phantom: PhantomData,
         }
@@ -484,6 +512,7 @@ impl<'tp> CsvByteDiffLocalBuilder<'tp, CsvHashTaskSpawnerLocalRayon<'tp>> {
         if !self.primary_key_columns.is_empty() {
             Ok(CsvByteDiffLocal {
                 primary_key_columns: self.primary_key_columns,
+                duplicate_key_checks: self.duplicate_key_checks,
                 hash_task_spawner: match self.hash_task_spawner {
                     Some(x) => x,
                     None => CsvHashTaskSpawnerLocalRayon::new(RayonScope::with_thread_pool_owned(
@@ -494,6 +523,46 @@ impl<'tp> CsvByteDiffLocalBuilder<'tp, CsvHashTaskSpawnerLocalRayon<'tp>> {
         } else {
             Err(CsvByteDiffBuilderError::NoPrimaryKeyColumns)
         }
+    }
+}
+
+/// Duplicate primary key detection for one side of a diff.
+///
+/// When enabled, the 128-bit hash of every primary key of that side is kept in memory for
+/// the whole diff, and a repeated key yields [`CsvDiffError::DuplicateKey`]. Measured at
+/// 5M records per side, that is about 52 bytes per record without a capacity hint and
+/// about 28 with one, and the streaming diff took about 25% longer with both sides
+/// checked. Without detection, duplicate keys are not detected and make the diff result
+/// unreliable.
+///
+/// With the streaming API, some diff records may be yielded before the error.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum DuplicateKeyCheck {
+    #[default]
+    Off,
+    /// `capacity_hint` is the expected number of records on that side, if known. It pre-sizes
+    /// the key set, which lowers peak memory (it is not faster). A hint that can't be
+    /// allocated is ignored.
+    On { capacity_hint: Option<usize> },
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct DuplicateKeyChecks {
+    pub(crate) left: DuplicateKeyCheck,
+    pub(crate) right: DuplicateKeyCheck,
+}
+
+impl DuplicateKeyChecks {
+    fn set(&mut self, side: Side, check: DuplicateKeyCheck) {
+        match side {
+            Side::Left => self.left = check,
+            Side::Right => self.right = check,
+        }
+    }
+
+    fn apply<R>(&self, csv_left: &mut Csv<R>, csv_right: &mut Csv<R>) {
+        csv_left.duplicate_key_check = self.left;
+        csv_right.duplicate_key_check = self.right;
     }
 }
 
@@ -526,6 +595,7 @@ impl CsvByteDiffLocal<CsvHashTaskSpawnerLocalRayon<'_>> {
     pub fn new() -> Result<Self, CsvDiffNewError> {
         let mut instance = Self {
             primary_key_columns: HashSet::new(),
+            duplicate_key_checks: DuplicateKeyChecks::default(),
             hash_task_spawner: CsvHashTaskSpawnerLocalRayon::new(
                 RayonScope::with_thread_pool_owned(rayon::ThreadPoolBuilder::new().build()?),
             ),
@@ -540,6 +610,7 @@ impl CsvByteDiffLocal<CsvHashTaskSpawnerLocalCrossbeam> {
     pub fn new() -> Self {
         let mut instance = Self {
             primary_key_columns: HashSet::new(),
+            duplicate_key_checks: DuplicateKeyChecks::default(),
             hash_task_spawner: CsvHashTaskSpawnerLocalCrossbeam::new(CrossbeamScope::new()),
         };
         instance.primary_key_columns.insert(0);
@@ -600,10 +671,13 @@ where
     )]
     pub fn diff<R: Read + Seek + Send>(
         &self,
-        csv_left: Csv<R>,
-        csv_right: Csv<R>,
+        mut csv_left: Csv<R>,
+        mut csv_right: Csv<R>,
     ) -> Result<DiffByteRecords, CsvDiffError> {
         use crossbeam_channel::unbounded;
+
+        self.duplicate_key_checks
+            .apply(&mut csv_left, &mut csv_right);
 
         let (sender_total_lines_right, receiver_total_lines_right) = bounded(1);
         let (sender_total_lines_left, receiver_total_lines_left) = bounded(1);

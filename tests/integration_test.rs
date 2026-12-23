@@ -9,7 +9,7 @@ mod integration_test {
     use csv_diff::diff_result::DiffByteRecords;
     use csv_diff::diff_row::{ByteRecordLineInfo, DiffByteRecord};
     #[cfg(feature = "rayon-threads")]
-    use csv_diff::{CsvDiffError, Side};
+    use csv_diff::{csv_diff::DuplicateKeyCheck, CsvDiffError, Side};
     use pretty_assertions::assert_eq;
     #[cfg(not(feature = "rayon-threads"))]
     use std::convert::TryInto;
@@ -213,6 +213,161 @@ mod integration_test {
         let (local, streaming) = diff_with_keys("id,v", "id,v", &[5], false)?;
         assert!(local?.as_slice().is_empty());
         assert!(streaming?.as_slice().is_empty());
+        Ok(())
+    }
+
+    #[cfg(feature = "rayon-threads")]
+    fn diff_with_duplicate_key_checks(
+        csv_left: &'static str,
+        csv_right: &'static str,
+        keys: &[usize],
+        left: DuplicateKeyCheck,
+        right: DuplicateKeyCheck,
+    ) -> Result<
+        (
+            csv_diff::Result<csv_diff::diff_result::DiffByteRecords>,
+            csv_diff::Result<csv_diff::diff_result::DiffByteRecords>,
+        ),
+        Box<dyn Error>,
+    > {
+        let local = csv_diff::csv_diff::CsvByteDiffLocalBuilder::new()
+            .primary_key_columns(keys.iter().copied())
+            .duplicate_key_check(Side::Left, left)
+            .duplicate_key_check(Side::Right, right)
+            .build()?
+            .diff(
+                Csv::with_reader_seek(csv_left.as_bytes()),
+                Csv::with_reader_seek(csv_right.as_bytes()),
+            )
+            .map(|mut d| {
+                d.sort_by_line();
+                d
+            });
+        let streaming = csv_diff::csv_diff::CsvByteDiffBuilder::new()
+            .primary_key_columns(keys.iter().copied())
+            .duplicate_key_check(Side::Left, left)
+            .duplicate_key_check(Side::Right, right)
+            .build()?
+            .diff(
+                Csv::with_reader(csv_left.as_bytes()),
+                Csv::with_reader(csv_right.as_bytes()),
+            )
+            .try_to_diff_byte_records()
+            .map(|mut d| {
+                d.sort_by_line();
+                d
+            });
+        Ok((local, streaming))
+    }
+
+    #[cfg(feature = "rayon-threads")]
+    fn assert_duplicate_key(
+        res: csv_diff::Result<csv_diff::diff_result::DiffByteRecords>,
+        expected_side: Side,
+        expected_line: u64,
+    ) {
+        match res {
+            Err(CsvDiffError::DuplicateKey { side, line }) => {
+                assert_eq!((side, line), (expected_side, expected_line));
+            }
+            other => panic!("expected DuplicateKey, got {other:?}"),
+        }
+    }
+
+    #[cfg(feature = "rayon-threads")]
+    const ON: DuplicateKeyCheck = DuplicateKeyCheck::On {
+        capacity_hint: None,
+    };
+
+    #[cfg(feature = "rayon-threads")]
+    #[test]
+    fn duplicate_key_reports_first_repeat_line() -> Result<(), Box<dyn Error>> {
+        let csv_left = "id,v\n1,a\n2,b\n1,c\n2,d";
+        let csv_right = "id,v\n1,a\n2,b";
+        for _ in 0..20 {
+            let (local, streaming) =
+                diff_with_duplicate_key_checks(csv_left, csv_right, &[0], ON, ON)?;
+            assert_duplicate_key(local, Side::Left, 4);
+            assert_duplicate_key(streaming, Side::Left, 4);
+        }
+        Ok(())
+    }
+
+    #[cfg(feature = "rayon-threads")]
+    #[test]
+    fn duplicate_key_on_right_with_capacity_hint() -> Result<(), Box<dyn Error>> {
+        let csv_left = "id,v\n1,a\n2,b";
+        let csv_right = "id,v\n1,a\n2,b\n2,c";
+        let right = DuplicateKeyCheck::On {
+            capacity_hint: Some(3),
+        };
+        let (local, streaming) = diff_with_duplicate_key_checks(
+            csv_left,
+            csv_right,
+            &[0],
+            DuplicateKeyCheck::Off,
+            right,
+        )?;
+        assert_duplicate_key(local, Side::Right, 4);
+        assert_duplicate_key(streaming, Side::Right, 4);
+        Ok(())
+    }
+
+    #[cfg(feature = "rayon-threads")]
+    #[test]
+    fn duplicate_key_check_is_per_side_and_off_by_default() -> Result<(), Box<dyn Error>> {
+        let csv_left = "id,v\n1,a\n2,b";
+        let csv_right = "id,v\n1,a\n2,b\n2,c";
+        let off = DuplicateKeyCheck::Off;
+        for (left, right) in [(off, off), (ON, off)] {
+            let (local, streaming) =
+                diff_with_duplicate_key_checks(csv_left, csv_right, &[0], left, right)?;
+            assert!(local.is_ok(), "{local:?}");
+            assert!(streaming.is_ok(), "{streaming:?}");
+        }
+        Ok(())
+    }
+
+    #[cfg(feature = "rayon-threads")]
+    #[test]
+    fn duplicate_key_check_uses_the_whole_compound_key() -> Result<(), Box<dyn Error>> {
+        let csv_left = "id,k,v\n1,a,x\n1,b,y";
+        let csv_right = "id,k,v\n1,a,x\n1,b,z";
+        let (local, streaming) =
+            diff_with_duplicate_key_checks(csv_left, csv_right, &[0, 1], ON, ON)?;
+        let expected = vec![DiffByteRecord::Modify {
+            delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["1", "b", "y"]), 3),
+            add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["1", "b", "z"]), 3),
+            field_indices: vec![2],
+        }];
+        assert_eq!(local?.as_slice(), expected.as_slice());
+        assert_eq!(streaming?.as_slice(), expected.as_slice());
+        Ok(())
+    }
+
+    #[cfg(feature = "rayon-threads")]
+    #[test]
+    fn duplicate_key_check_ignores_an_unallocatable_capacity_hint() -> Result<(), Box<dyn Error>> {
+        let csv_left = "id,v\n1,a\n1,b";
+        let csv_right = "id,v\n1,a";
+        let huge = DuplicateKeyCheck::On {
+            capacity_hint: Some(usize::MAX),
+        };
+        let (local, streaming) =
+            diff_with_duplicate_key_checks(csv_left, csv_right, &[0], huge, huge)?;
+        assert_duplicate_key(local, Side::Left, 3);
+        assert_duplicate_key(streaming, Side::Left, 3);
+        Ok(())
+    }
+
+    #[cfg(feature = "rayon-threads")]
+    #[test]
+    fn duplicate_empty_keys_are_duplicates() -> Result<(), Box<dyn Error>> {
+        let csv_left = "id,v\n,a\n,b";
+        let csv_right = "id,v\n,a";
+        let (local, streaming) = diff_with_duplicate_key_checks(csv_left, csv_right, &[0], ON, ON)?;
+        assert_duplicate_key(local, Side::Left, 3);
+        assert_duplicate_key(streaming, Side::Left, 3);
         Ok(())
     }
 
