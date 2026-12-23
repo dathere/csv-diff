@@ -606,19 +606,10 @@ impl Iterator for DiffByteRecordsIterator {
                                     let _ = self.sender_csv_records_recycle.send(byte_record_right);
                                 }
                                 HashMapValue::Modified(left_byte_record, right_byte_record) => {
-                                    let fields_modified = left_byte_record
-                                        .iter()
-                                        .enumerate()
-                                        .zip(right_byte_record.iter())
-                                        .fold(
-                                            Vec::new(),
-                                            |mut acc, ((idx, field_left), field_right)| {
-                                                if field_left != field_right {
-                                                    acc.push(idx);
-                                                }
-                                                acc
-                                            },
-                                        );
+                                    let fields_modified = modified_field_indices(
+                                        &left_byte_record,
+                                        &right_byte_record,
+                                    );
                                     let left_byte_record_line = left_byte_record
                                         .position()
                                         // TODO: handle error (although it shouldn't error here)
@@ -712,19 +703,10 @@ impl Iterator for DiffByteRecordsIterator {
                                     let _ = self.sender_csv_records_recycle.send(byte_record_right);
                                 }
                                 HashMapValue::Modified(left_byte_record, right_byte_record) => {
-                                    let fields_modified = left_byte_record
-                                        .iter()
-                                        .enumerate()
-                                        .zip(right_byte_record.iter())
-                                        .fold(
-                                            Vec::new(),
-                                            |mut acc, ((idx, field_left), field_right)| {
-                                                if field_left != field_right {
-                                                    acc.push(idx);
-                                                }
-                                                acc
-                                            },
-                                        );
+                                    let fields_modified = modified_field_indices(
+                                        &left_byte_record,
+                                        &right_byte_record,
+                                    );
                                     let left_byte_record_line = left_byte_record
                                         .position()
                                         .expect("a record position")
@@ -805,16 +787,7 @@ fn get_next_diff<I: Iterator<Item = (u128, HashMapValue<csv::ByteRecord>)>>(
             ))));
         }
         Some((_, HashMapValue::Modified(left_byte_record, right_byte_record))) => {
-            let fields_modified = left_byte_record
-                .iter()
-                .enumerate()
-                .zip(right_byte_record.iter())
-                .fold(Vec::new(), |mut acc, ((idx, field_left), field_right)| {
-                    if field_left != field_right {
-                        acc.push(idx);
-                    }
-                    acc
-                });
+            let fields_modified = modified_field_indices(&left_byte_record, &right_byte_record);
             let left_byte_record_line = left_byte_record
                 .position()
                 .expect("a record position")

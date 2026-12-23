@@ -71,6 +71,39 @@ mod integration_test {
         Ok(())
     }
 
+    // The `w` column exists only on the right, so it must be reported as modified.
+    #[cfg(feature = "rayon-threads")]
+    #[test]
+    fn right_has_extra_column_is_modify_with_its_index() -> Result<(), Box<dyn Error>> {
+        let csv_left = "\
+                        id,v\n\
+                        1,a";
+        let csv_right = "\
+                        id,v,w\n\
+                        1,a,x";
+        let expected = vec![DiffByteRecord::Modify {
+            delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["1", "a"]), 2),
+            add: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["1", "a", "x"]), 2),
+            field_indices: vec![2],
+        }];
+
+        let diff_local = csv_diff::csv_diff::CsvByteDiffLocal::new()?.diff(
+            Csv::with_reader_seek(csv_left.as_bytes()),
+            Csv::with_reader_seek(csv_right.as_bytes()),
+        )?;
+        assert_eq!(diff_local.as_slice(), expected.as_slice());
+
+        let diff_streaming = csv_diff::csv_diff::CsvByteDiff::new()?
+            .diff(
+                Csv::with_reader(csv_left.as_bytes()),
+                Csv::with_reader(csv_right.as_bytes()),
+            )
+            .try_to_diff_byte_records()?;
+        assert_eq!(diff_streaming.as_slice(), expected.as_slice());
+
+        Ok(())
+    }
+
     #[cfg(feature = "rayon-threads")]
     #[test]
     fn streaming_create_default_instance_and_diff_without_cursor() -> Result<(), Box<dyn Error>> {

@@ -11,6 +11,18 @@ pub enum DiffByteRecord {
     Delete(ByteRecordLineInfo),
 }
 
+/// Indices of the fields that differ between `left` and `right`.
+/// When the records have different lengths, every field that exists on only one side counts as modified.
+#[inline]
+pub(crate) fn modified_field_indices(
+    left: &csv::ByteRecord,
+    right: &csv::ByteRecord,
+) -> Vec<usize> {
+    (0..left.len().max(right.len()))
+        .filter(|&idx| left.get(idx) != right.get(idx))
+        .collect()
+}
+
 impl DiffByteRecord {
     pub fn line_num(&self) -> LineNum {
         match self {
@@ -372,5 +384,27 @@ mod verification {
             }
             _ => unreachable!("kani::assume should prevent this arm"),
         };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::modified_field_indices;
+    use csv::ByteRecord;
+
+    #[test]
+    fn modified_field_indices_same_length() {
+        let a = ByteRecord::from(vec!["1", "a", "b"]);
+        let b = ByteRecord::from(vec!["1", "x", "b"]);
+        assert_eq!(modified_field_indices(&a, &b), vec![1]);
+        assert!(modified_field_indices(&a, &a).is_empty());
+    }
+
+    #[test]
+    fn modified_field_indices_counts_fields_missing_on_one_side() {
+        let short = ByteRecord::from(vec!["1", "a"]);
+        let long = ByteRecord::from(vec!["1", "x", "", "y"]);
+        assert_eq!(modified_field_indices(&short, &long), vec![1, 2, 3]);
+        assert_eq!(modified_field_indices(&long, &short), vec![1, 2, 3]);
     }
 }
