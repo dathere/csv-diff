@@ -13,6 +13,81 @@ mod integration_test {
     use pretty_assertions::assert_eq;
     use std::{error::Error, io::Cursor};
 
+    /// Reads normally until the first seek, i.e. until records are re-read.
+    struct ChangesBeforeReread {
+        inner: Cursor<Vec<u8>>,
+        on_seek: fn(&mut Vec<u8>) -> std::io::Result<()>,
+    }
+
+    impl std::io::Read for ChangesBeforeReread {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            self.inner.read(buf)
+        }
+    }
+
+    impl std::io::Seek for ChangesBeforeReread {
+        fn seek(&mut self, pos: std::io::SeekFrom) -> std::io::Result<u64> {
+            (self.on_seek)(self.inner.get_mut())?;
+            self.inner.seek(pos)
+        }
+    }
+
+    fn assert_reread_fails(
+        on_seek: fn(&mut Vec<u8>) -> std::io::Result<()>,
+        expected: std::io::ErrorKind,
+    ) -> Result<(), Box<dyn Error>> {
+        // deleted, added and modified rows are re-read in different places,
+        // and without headers the first rows are re-read to get the column count
+        for (has_headers, left, right) in [
+            (true, "h1,h2\na,1\nb,2\n", "h1,h2\na,1\n"),
+            (true, "h1,h2\na,1\n", "h1,h2\na,1\nb,2\n"),
+            (true, "h1,h2\na,1\nb,2\n", "h1,h2\na,1\nb,3\n"),
+            (false, "a,1\nb,2\n", "a,1\nb,2\n"),
+        ] {
+            let csv = |data: &str| -> Csv<ChangesBeforeReread> {
+                csv::ReaderBuilder::new()
+                    .has_headers(has_headers)
+                    .from_reader(ChangesBeforeReread {
+                        inner: Cursor::new(data.as_bytes().to_vec()),
+                        on_seek,
+                    })
+                    .into()
+            };
+            #[cfg(feature = "rayon-threads")]
+            let csv_diff = csv_diff::csv_diff::CsvByteDiffLocal::new()?;
+            #[cfg(not(feature = "rayon-threads"))]
+            let csv_diff = csv_diff::csv_diff::CsvByteDiffLocal::new();
+
+            match csv_diff.diff(csv(left), csv(right)) {
+                Err(csv_diff::CsvDiffError::Csv(e)) => match e.kind() {
+                    csv::ErrorKind::Io(e) => assert_eq!(e.kind(), expected),
+                    other => panic!("expected an I/O error, got {other:?}"),
+                },
+                other => panic!("expected an error for {left:?} <> {right:?}, got {other:?}"),
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn local_diff_returns_an_error_when_seeking_fails() -> Result<(), Box<dyn Error>> {
+        assert_reread_fails(
+            |_| Err(std::io::ErrorKind::PermissionDenied.into()),
+            std::io::ErrorKind::PermissionDenied,
+        )
+    }
+
+    #[test]
+    fn local_diff_returns_an_error_when_a_record_is_gone_on_reread() -> Result<(), Box<dyn Error>> {
+        assert_reread_fails(
+            |data| {
+                data.clear();
+                Ok(())
+            },
+            std::io::ErrorKind::UnexpectedEof,
+        )
+    }
+
     // Rows are sent for comparison in batches of 256.
     #[test]
     fn local_diff_finds_first_and_last_row_around_batch_boundaries() -> Result<(), Box<dyn Error>> {

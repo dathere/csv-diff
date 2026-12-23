@@ -1,5 +1,5 @@
 use crate::csv_headers::*;
-use crate::csv_parse_result::{CsvLeftRightParseResult, RecordHashWithPosition};
+use crate::csv_parse_result::{CsvLeftRightParseResult, Position, RecordHashWithPosition};
 use crate::csv_parser_hasher::HashMapValue;
 use crate::diff_result::*;
 use crate::diff_row::*;
@@ -33,24 +33,44 @@ impl ParseRecord for &CsvLeftRightParseResult<RecordHashWithPosition> {
         reader_right: &mut csv::Reader<R>,
     ) -> csv::Result<csv::ByteRecord> {
         match self {
-            CsvLeftRightParseResult::Left(RecordHashWithPosition { pos: pos_left, .. }) => {
-                reader_left
-                    .seek((*pos_left).into())
-                    .expect("must find the given position");
-                let mut left_byte_record = csv::ByteRecord::new();
-                reader_left.read_byte_record(&mut left_byte_record)?;
-                Ok(left_byte_record)
-            }
-            CsvLeftRightParseResult::Right(RecordHashWithPosition { pos: pos_right, .. }) => {
-                reader_right
-                    .seek((*pos_right).into())
-                    .expect("must find the given position");
-                let mut right_byte_record = csv::ByteRecord::new();
-                reader_right.read_byte_record(&mut right_byte_record)?;
-                Ok(right_byte_record)
-            }
+            CsvLeftRightParseResult::Left(left) => read_record_at(reader_left, left.pos),
+            CsvLeftRightParseResult::Right(right) => read_record_at(reader_right, right.pos),
         }
     }
+}
+
+fn read_record_at<R: Read + Seek>(
+    reader: &mut csv::Reader<R>,
+    pos: Position,
+) -> csv::Result<csv::ByteRecord> {
+    reader.seek(pos.into())?;
+    let mut byte_record = csv::ByteRecord::new();
+    if reader.read_byte_record(&mut byte_record)? {
+        Ok(byte_record)
+    } else {
+        // the CSV got shorter since it has been hashed
+        Err(std::io::Error::new(
+            std::io::ErrorKind::UnexpectedEof,
+            format!("CSV record at line {} no longer exists", pos.line),
+        )
+        .into())
+    }
+}
+
+fn read_modified<R: Read + Seek>(
+    reader_left: &mut csv::Reader<R>,
+    reader_right: &mut csv::Reader<R>,
+    pos_left: Position,
+    pos_right: Position,
+) -> csv::Result<DiffByteRecord> {
+    let left_byte_record = read_record_at(reader_left, pos_left)?;
+    let right_byte_record = read_record_at(reader_right, pos_right)?;
+    let field_indices = modified_field_indices(&left_byte_record, &right_byte_record);
+    Ok(DiffByteRecord::Modify {
+        delete: ByteRecordLineInfo::new(left_byte_record, pos_left.line),
+        add: ByteRecordLineInfo::new(right_byte_record, pos_right.line),
+        field_indices,
+    })
 }
 
 impl<R: Read + std::io::Seek> CsvHashComparer<R> {
@@ -109,30 +129,29 @@ impl<R: Read + std::io::Seek> CsvHashComparer<R> {
                             .parse_record(
                                 &mut self.csv_seek_left_reader,
                                 &mut self.csv_seek_right_reader,
-                            )
-                            .map(|r| r.len())
-                            .ok(),
+                            )?
+                            .len(),
                         second
                             .parse_record(
                                 &mut self.csv_seek_left_reader,
                                 &mut self.csv_seek_right_reader,
-                            )
-                            .map(|r| r.len())
-                            .ok(),
+                            )?
+                            .len(),
                     );
                     (
-                        max(first_num_cols, second_num_cols),
+                        Some(max(first_num_cols, second_num_cols)),
                         [Some(first), Some(second)],
                     )
                 }
                 (None, Some(first)) | (Some(first), None) => (
-                    first
-                        .parse_record(
-                            &mut self.csv_seek_left_reader,
-                            &mut self.csv_seek_right_reader,
-                        )
-                        .map(|c| c.len())
-                        .ok(),
+                    Some(
+                        first
+                            .parse_record(
+                                &mut self.csv_seek_left_reader,
+                                &mut self.csv_seek_right_reader,
+                            )?
+                            .len(),
+                    ),
                     [Some(first), None],
                 ),
                 (None, None) => (None, [None, None]),
@@ -178,37 +197,12 @@ impl<R: Read + std::io::Seek> CsvHashComparer<R> {
                                     // nothing to do - will be removed
                                 }
                                 HashMapValue::Modified(pos_left, pos_right) => {
-                                    self.csv_seek_left_reader
-                                        .seek(pos_left.into())
-                                        .expect("must find the given position");
-                                    self.csv_seek_right_reader
-                                        .seek(pos_right.into())
-                                        .expect("must find the given position");
-                                    let mut left_byte_record = csv::ByteRecord::new();
-                                    // TODO: proper error handling (although we are safe here)
-                                    self.csv_seek_left_reader
-                                        .read_byte_record(&mut left_byte_record)
-                                        .expect("can be read");
-                                    let mut right_byte_record = csv::ByteRecord::new();
-                                    // TODO: proper error handling (although we are safe here)
-                                    self.csv_seek_right_reader
-                                        .read_byte_record(&mut right_byte_record)
-                                        .expect("can be read");
-                                    let fields_modified = modified_field_indices(
-                                        &left_byte_record,
-                                        &right_byte_record,
-                                    );
-                                    self.diff_records.push(DiffByteRecord::Modify {
-                                        add: ByteRecordLineInfo::new(
-                                            right_byte_record,
-                                            pos_right.line,
-                                        ),
-                                        delete: ByteRecordLineInfo::new(
-                                            left_byte_record,
-                                            pos_left.line,
-                                        ),
-                                        field_indices: fields_modified,
-                                    });
+                                    self.diff_records.push(read_modified(
+                                        &mut self.csv_seek_left_reader,
+                                        &mut self.csv_seek_right_reader,
+                                        pos_left,
+                                        pos_right,
+                                    )?);
                                 }
                                 HashMapValue::Initial(..) => {
                                     unreachable!("reached a hashmap value that shouldn't be there")
@@ -250,37 +244,12 @@ impl<R: Read + std::io::Seek> CsvHashComparer<R> {
                                     // nothing to do - will be removed
                                 }
                                 HashMapValue::Modified(pos_left, pos_right) => {
-                                    self.csv_seek_left_reader
-                                        .seek(pos_left.into())
-                                        .expect("must find the given position");
-                                    self.csv_seek_right_reader
-                                        .seek(pos_right.into())
-                                        .expect("must find the given position");
-                                    let mut left_byte_record = csv::ByteRecord::new();
-                                    // TODO: proper error handling (although we are safe here)
-                                    self.csv_seek_left_reader
-                                        .read_byte_record(&mut left_byte_record)
-                                        .expect("can be read");
-                                    let mut right_byte_record = csv::ByteRecord::new();
-                                    // TODO: proper error handling (although we are safe here)
-                                    self.csv_seek_right_reader
-                                        .read_byte_record(&mut right_byte_record)
-                                        .expect("can be read");
-                                    let fields_modified = modified_field_indices(
-                                        &left_byte_record,
-                                        &right_byte_record,
-                                    );
-                                    self.diff_records.push(DiffByteRecord::Modify {
-                                        add: ByteRecordLineInfo::new(
-                                            right_byte_record,
-                                            pos_right.line,
-                                        ),
-                                        delete: ByteRecordLineInfo::new(
-                                            left_byte_record,
-                                            pos_left.line,
-                                        ),
-                                        field_indices: fields_modified,
-                                    });
+                                    self.diff_records.push(read_modified(
+                                        &mut self.csv_seek_left_reader,
+                                        &mut self.csv_seek_right_reader,
+                                        pos_left,
+                                        pos_right,
+                                    )?);
                                 }
                                 HashMapValue::Initial(..) => {
                                     unreachable!("reached a hashmap value that shouldn't be there")
@@ -293,97 +262,47 @@ impl<R: Read + std::io::Seek> CsvHashComparer<R> {
         }
 
         let mut diff_records = std::mem::take(&mut self.diff_records);
-        diff_records.extend(
-            std::mem::take(&mut self.csv_records_left_map)
-                .into_iter()
-                .filter_map(|(_, v)| match v {
-                    HashMapValue::Initial(_hash, pos) => {
-                        self.csv_seek_left_reader
-                            .seek(pos.into())
-                            .expect("must be found");
-                        let mut byte_record = csv::ByteRecord::new();
-                        self.csv_seek_left_reader
-                            .read_byte_record(&mut byte_record)
-                            .expect("can be read");
-                        Some(DiffByteRecord::Delete(ByteRecordLineInfo::new(
-                            byte_record,
-                            pos.line,
-                        )))
-                    }
-                    HashMapValue::Modified(pos_left, pos_right) => {
-                        self.csv_seek_left_reader
-                            .seek(pos_left.into())
-                            .expect("must find the given position");
-                        self.csv_seek_right_reader
-                            .seek(pos_right.into())
-                            .expect("must find the given position");
-                        let mut left_byte_record = csv::ByteRecord::new();
-                        // TODO: proper error handling (although we are safe here)
-                        self.csv_seek_left_reader
-                            .read_byte_record(&mut left_byte_record)
-                            .expect("can be read");
-                        let mut right_byte_record = csv::ByteRecord::new();
-                        // TODO: proper error handling (although we are safe here)
-                        self.csv_seek_right_reader
-                            .read_byte_record(&mut right_byte_record)
-                            .expect("can be read");
-                        let fields_modified =
-                            modified_field_indices(&left_byte_record, &right_byte_record);
-                        Some(DiffByteRecord::Modify {
-                            add: ByteRecordLineInfo::new(right_byte_record, pos_right.line),
-                            delete: ByteRecordLineInfo::new(left_byte_record, pos_left.line),
-                            field_indices: fields_modified,
-                        })
-                    }
-                    _ => None,
-                }),
-        );
+        for value in std::mem::take(&mut self.csv_records_left_map).into_values() {
+            match value {
+                HashMapValue::Initial(_hash, pos) => {
+                    let byte_record = read_record_at(&mut self.csv_seek_left_reader, pos)?;
+                    diff_records.push(DiffByteRecord::Delete(ByteRecordLineInfo::new(
+                        byte_record,
+                        pos.line,
+                    )));
+                }
+                HashMapValue::Modified(pos_left, pos_right) => {
+                    diff_records.push(read_modified(
+                        &mut self.csv_seek_left_reader,
+                        &mut self.csv_seek_right_reader,
+                        pos_left,
+                        pos_right,
+                    )?);
+                }
+                HashMapValue::Equal(..) => {}
+            }
+        }
 
-        diff_records.extend(
-            std::mem::take(&mut self.csv_records_right_map)
-                .into_iter()
-                .filter_map(|(_, v)| match v {
-                    HashMapValue::Initial(_hash, pos) => {
-                        self.csv_seek_right_reader
-                            .seek(pos.into())
-                            .expect("must be found");
-                        let mut byte_record = csv::ByteRecord::new();
-                        self.csv_seek_right_reader
-                            .read_byte_record(&mut byte_record)
-                            .expect("can be read");
-                        Some(DiffByteRecord::Add(ByteRecordLineInfo::new(
-                            byte_record,
-                            pos.line,
-                        )))
-                    }
-                    HashMapValue::Modified(pos_left, pos_right) => {
-                        self.csv_seek_left_reader
-                            .seek(pos_left.into())
-                            .expect("must find the given position");
-                        self.csv_seek_right_reader
-                            .seek(pos_right.into())
-                            .expect("must find the given position");
-                        let mut left_byte_record = csv::ByteRecord::new();
-                        // TODO: proper error handling (although we are safe here)
-                        self.csv_seek_left_reader
-                            .read_byte_record(&mut left_byte_record)
-                            .expect("can be read");
-                        let mut right_byte_record = csv::ByteRecord::new();
-                        // TODO: proper error handling (although we are safe here)
-                        self.csv_seek_right_reader
-                            .read_byte_record(&mut right_byte_record)
-                            .expect("can be read");
-                        let fields_modified =
-                            modified_field_indices(&left_byte_record, &right_byte_record);
-                        Some(DiffByteRecord::Modify {
-                            add: ByteRecordLineInfo::new(right_byte_record, pos_right.line),
-                            delete: ByteRecordLineInfo::new(left_byte_record, pos_left.line),
-                            field_indices: fields_modified,
-                        })
-                    }
-                    _ => None,
-                }),
-        );
+        for value in std::mem::take(&mut self.csv_records_right_map).into_values() {
+            match value {
+                HashMapValue::Initial(_hash, pos) => {
+                    let byte_record = read_record_at(&mut self.csv_seek_right_reader, pos)?;
+                    diff_records.push(DiffByteRecord::Add(ByteRecordLineInfo::new(
+                        byte_record,
+                        pos.line,
+                    )));
+                }
+                HashMapValue::Modified(pos_left, pos_right) => {
+                    diff_records.push(read_modified(
+                        &mut self.csv_seek_left_reader,
+                        &mut self.csv_seek_right_reader,
+                        pos_left,
+                        pos_right,
+                    )?);
+                }
+                HashMapValue::Equal(..) => {}
+            }
+        }
 
         Ok(DiffByteRecords::new(diff_records, headers, num_columns))
     }

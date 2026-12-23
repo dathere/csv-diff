@@ -37,10 +37,18 @@ impl<R> CsvParseResult<CsvLeftRightParseResult<R>, R> for CsvParseResultRight<R>
     }
 }
 
+// Sorted, because both sides must hash the key fields in the same order,
+// which the iteration order of a `HashSet` doesn't promise.
+fn sorted_key_columns(primary_key_columns: &HashSet<usize>) -> Vec<usize> {
+    let mut fields_as_key: Vec<_> = primary_key_columns.iter().copied().collect();
+    fields_as_key.sort_unstable();
+    fields_as_key
+}
+
 // Builders reject an empty key set; 0 keeps an empty set harmless for custom spawners.
 #[inline]
-fn max_key_idx(fields_as_key: &[usize]) -> usize {
-    fields_as_key.iter().copied().max().unwrap_or(0)
+fn max_key_idx(sorted_fields_as_key: &[usize]) -> usize {
+    sorted_fields_as_key.last().copied().unwrap_or(0)
 }
 
 // Sending records one by one makes channel synchronization a bottleneck.
@@ -74,7 +82,7 @@ impl CsvParserHasherLinesSender<CsvLeftRightParseResult<RecordHashWithPosition>>
         let mut csv_record = csv::ByteRecord::new();
         // read first record in order to get the number of fields
         if csv_reader.read_byte_record(&mut csv_record)? {
-            let fields_as_key: Vec<_> = primary_key_columns.iter().copied().collect();
+            let fields_as_key = sorted_key_columns(primary_key_columns);
             let max_key_idx = max_key_idx(&fields_as_key);
             // TODO: maybe use this in order to only hash fields that are values and not act
             // as primary keys. We should probably only do this, if primary key field indices are
@@ -140,7 +148,7 @@ impl CsvParserHasherSender<CsvLeftRightParseResult<CsvByteRecordWithHash>> {
     ) {
         let mut csv_reader: Reader<R> = csv.into_csv_reader();
         let mut csv_record = csv::ByteRecord::new();
-        let fields_as_key: Vec<_> = primary_key_columns.iter().copied().collect();
+        let fields_as_key = sorted_key_columns(primary_key_columns);
         let max_key_idx = max_key_idx(&fields_as_key);
         // TODO: maybe use this in order to only hash fields that are values and not act
         // as primary keys. We should probably only do this, if primary key field indices are
@@ -191,4 +199,20 @@ pub(crate) enum HashMapValue<T, TEq = T> {
     Initial(u128, T),
     Equal(TEq, TEq),
     Modified(T, T),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn key_columns_are_sorted_regardless_of_insertion_order() {
+        let ascending: HashSet<usize> = (0..50).collect();
+        let descending: HashSet<usize> = (0..50).rev().collect();
+        let expected: Vec<usize> = (0..50).collect();
+        assert_eq!(sorted_key_columns(&ascending), expected);
+        assert_eq!(sorted_key_columns(&descending), expected);
+        assert_eq!(max_key_idx(&expected), 49);
+        assert_eq!(max_key_idx(&[]), 0);
+    }
 }
