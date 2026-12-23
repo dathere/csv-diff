@@ -132,6 +132,40 @@ mod integration_test {
         Ok(())
     }
 
+    // The rows exceed the capacity of the channel between parsers and comparison,
+    // so no parser can finish before the comparison starts.
+    #[cfg(feature = "rayon-threads")]
+    #[test]
+    fn streaming_diff_without_headers_finishes_with_one_thread() -> Result<(), Box<dyn Error>> {
+        for rows in [0, 1, 2, 25_000] {
+            let (sender, receiver) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let thread_pool = rayon::ThreadPoolBuilder::new()
+                    .num_threads(1)
+                    .build()
+                    .expect("can build thread pool");
+                let csv_diff = csv_diff::csv_diff::CsvByteDiffBuilder::new()
+                    .rayon_thread_pool(std::sync::Arc::new(thread_pool))
+                    .build()
+                    .expect("valid builder");
+                let csv = |value: &str| -> Csv<Cursor<String>> {
+                    let data = (0..rows).map(|id| format!("{id},{value}\n")).collect();
+                    csv::ReaderBuilder::new()
+                        .has_headers(false)
+                        .from_reader(Cursor::new(data))
+                        .into()
+                };
+                let num_diffs = csv_diff.diff(csv("old"), csv("new")).count();
+                let _ = sender.send(num_diffs);
+            });
+            let num_diffs = receiver
+                .recv_timeout(std::time::Duration::from_secs(30))
+                .map_err(|e| format!("diff of {rows} rows did not finish: {e}"))?;
+            assert_eq!(num_diffs, rows);
+        }
+        Ok(())
+    }
+
     #[cfg(feature = "rayon-threads")]
     #[test]
     fn create_default_instance_and_diff_with_cursor() -> Result<(), Box<dyn Error>> {
