@@ -29,17 +29,21 @@ use std::sync::Arc;
 use std::{collections::HashSet, iter::Iterator};
 use thiserror::Error;
 
-/// Compare two [CSVs](https://en.wikipedia.org/wiki/Comma-separated_values) lazily with each other (for the eager-/blocking-based variant, see [`CsvByteDiffLocal`](crate::csv_diff::CsvByteDiffLocal)).
+/// Compare two [CSVs](https://en.wikipedia.org/wiki/Comma-separated_values) lazily with each other (for the eager-/blocking-based variant, see [`CsvByteDiffLocal`]).
 ///
-/// Use this instead of [`CsvByteDiffLocal`](crate::csv_diff::CsvByteDiffLocal), when:
+/// Use this instead of [`CsvByteDiffLocal`], when:
 /// - you own your CSV data and you want to use an [`Iterator`](`crate::diff_result::DiffByteRecordsIterator`) for the differences,
 ///   so you don't have to read all differences into memory
 /// - your CSV data structure does __not__ support [`Seek`].
 ///
-/// By default, `CsvByteDiff` uses a [rayon thread-pool](https://docs.rs/rayon/1.5.0/rayon/struct.ThreadPool.html) to compare differences.
-/// If you already have an existing rayon thread-pool that you want to use for `CsvByteDiff`, you can construct it with a builder (see also [`rayon_thread_pool`](crate::csv_diff::CsvByteDiffBuilder::rayon_thread_pool) on [`CsvByteDiffBuilder`](CsvByteDiffBuilder)).
-/// for using an existing [rayon thread-pool](https://docs.rs/rayon/1.5.0/rayon/struct.ThreadPool.html)
-/// when creating `CsvByteDiff`.
+#[cfg_attr(
+    feature = "rayon-threads",
+    doc = r##"
+By default, `CsvByteDiff` uses a [rayon thread-pool](https://docs.rs/rayon/1.5.0/rayon/struct.ThreadPool.html) to compare differences.
+See also [`rayon_thread_pool`](CsvByteDiffBuilder::rayon_thread_pool) on [`CsvByteDiffBuilder`]
+for using an existing rayon thread-pool when creating `CsvByteDiff`.
+"##
+)]
 ///
 /// # Example: create `CsvByteDiff` with default values and compare two CSVs byte-wise lazily
 #[cfg_attr(
@@ -162,7 +166,7 @@ where
     }
 }
 
-/// Create a [`CsvByteDiff`](CsvByteDiff) with configuration options.
+/// Create a [`CsvByteDiff`] with configuration options.
 /// # Example: create a `CsvByteDiff`, where column 1 and column 3 are treated as a compound primary key.
 #[cfg_attr(
     feature = "rayon-threads",
@@ -310,19 +314,24 @@ impl CsvByteDiffBuilder<CsvHashTaskSpawnerRayon> {
     }
 }
 
-/// Compare two [CSVs](https://en.wikipedia.org/wiki/Comma-separated_values) eagerly with each other (for the lazy/iterator-based variant, see [`CsvByteDiff`](crate::csv_diff::CsvByteDiff)).
+/// Compare two [CSVs](https://en.wikipedia.org/wiki/Comma-separated_values) eagerly with each other (for the lazy/iterator-based variant, see [`CsvByteDiff`]).
 ///
-/// Use this instead of [`CsvByteDiff`](crate::csv_diff::CsvByteDiff), when your CSV data is a local reference and you don't own it.
+/// Use this instead of [`CsvByteDiff`], when your CSV data is a local reference and you don't own it.
 ///
 /// This requires your CSV data to be [`Seek`]able. If it isn't `Seek`able out of the box, it might still auto implement
 /// the trait [`CsvReadSeek`](crate::csv::CsvReadSeek) (see [`Csv::with_reader_seek`](crate::csv::Csv::with_reader_seek)).
-/// If your CSV data can't be made `Seek`able, consider using [`CsvByteDiff`](crate::csv_diff::CsvByteDiff) instead.
+/// If your CSV data can't be made `Seek`able, consider using [`CsvByteDiff`] instead.
 ///
 /// `CsvByteDiffLocal` uses scoped threads internally for comparison.
-/// By default, it uses [rayon's scoped threads within a rayon thread pool](https://docs.rs/rayon/1.5.0/rayon/struct.ThreadPool.html#method.scope).
-/// See also [`rayon_thread_pool`](CsvByteDiffLocalBuilder::rayon_thread_pool) on [`CsvByteDiffLocalBuilder`](CsvByteDiffLocalBuilder)
-/// for using an existing [rayon thread-pool](https://docs.rs/rayon/1.5.0/rayon/struct.ThreadPool.html)
-/// when creating `CsvByteDiffLocal`.
+#[cfg_attr(
+    feature = "rayon-threads",
+    doc = r##"
+By default, it uses [rayon's scoped threads within a rayon thread pool](https://docs.rs/rayon/1.5.0/rayon/struct.ThreadPool.html#method.scope).
+See also [`rayon_thread_pool`](CsvByteDiffLocalBuilder::rayon_thread_pool) on [`CsvByteDiffLocalBuilder`]
+for using an existing [rayon thread-pool](https://docs.rs/rayon/1.5.0/rayon/struct.ThreadPool.html)
+when creating `CsvByteDiffLocal`.
+"##
+)]
 ///
 /// # Example: create `CsvByteDiffLocal` with default values and compare two CSVs byte-wise eagerly
 #[cfg_attr(
@@ -374,7 +383,7 @@ pub struct CsvByteDiffLocal<T: CsvHashTaskSpawnerLocal> {
     hash_task_spawner: T,
 }
 
-/// Create a [`CsvByteDiffLocal`](CsvByteDiffLocal) with configuration options.
+/// Create a [`CsvByteDiffLocal`] with configuration options.
 /// # Example: create a `CsvByteDiffLocal`, where column 1 and column 3 are treated as a compound primary key.
 #[cfg_attr(
     feature = "rayon-threads",
@@ -591,7 +600,7 @@ impl CsvByteDiffLocal<CsvHashTaskSpawnerLocalRayon<'_>> {
     /// is created, which will be used later during the [comparison of CSVs](CsvByteDiffLocal::diff).
     ///
     /// If you need to have more control over the configuration of `CsvByteDiffLocal<CsvHashTaskSpawnerRayon<'_>>`,
-    /// consider using a [`CsvByteDiffLocalBuilder`](CsvByteDiffLocalBuilder) instead.
+    /// consider using a [`CsvByteDiffLocalBuilder`] instead.
     pub fn new() -> Result<Self, CsvDiffNewError> {
         let mut instance = Self {
             primary_key_columns: HashSet::new(),

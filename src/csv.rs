@@ -81,7 +81,7 @@ impl<R> From<csv::Reader<R>> for Csv<R> {
     }
 }
 
-/// Produces a CSV reader that implements [`Read`](std::io::Read) + [`Seek`](std::io::Seek) + [`Send`](core::marker::Send).
+/// Produces a CSV reader that implements [`Read`] + [`Seek`] + [`Send`].
 pub trait CsvReadSeek<R>
 where
     R: Read + Seek + Send,
