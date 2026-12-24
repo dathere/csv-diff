@@ -8,8 +8,8 @@
 
 <p style="text-align: center;">
 <!-- Tests status -->
-  <a href="https://github.com/dathere/csv-diff/actions/workflows/ci.yml">
-    <img alt="CI Status" src="https://img.shields.io/github/actions/workflow/status/dathere/csv-diff/ci.yml?branch=main&color=B5E8E0&logoColor=D9E0EE&label=CI&labelColor=302D41&style=for-the-badge" />
+  <a href="https://github.com/dathere/qsv-diff/actions/workflows/ci.yml">
+    <img alt="CI Status" src="https://img.shields.io/github/actions/workflow/status/dathere/qsv-diff/ci.yml?branch=main&color=B5E8E0&logoColor=D9E0EE&label=CI&labelColor=302D41&style=for-the-badge" />
   </a>
 <!-- Crates version -->
   <a href="https://crates.io/crates/qsv-diff">
@@ -62,7 +62,7 @@ What stays the same: the diffing approach, the module names, the Cargo features,
 
 Peak memory of `CsvByteDiff` is unchanged.
 
-See the [changelog](CHANGELOG.md) for all changes. Please report problems with this fork [here](https://github.com/dathere/csv-diff/issues), not to the original project.
+See the [changelog](CHANGELOG.md) for all changes. Please report problems with this fork [here](https://github.com/dathere/qsv-diff/issues), not to the original project.
 
 ### Migrating from csv-diff
 Replace the dependency `csv-diff` with `qsv-diff`, and `csv_diff::` with `qsv_diff::` at the start of paths. Module names are unchanged, e.g. `csv_diff::csv_diff::CsvByteDiff` is now `qsv_diff::csv_diff::CsvByteDiff`. Errors are now of type `CsvDiffError` instead of `csv::Error`.
@@ -74,8 +74,7 @@ https://docs.rs/qsv-diff
 `qsv-diff` is powering [qsv's `diff`](https://github.com/dathere/qsv/blob/master/src/cmd/diff.rs) command! If you need a CLI tool for comparing CSVs or you want to do all kinds of crazy operations on your CSV data, you should definitely check out [qsv](https://github.com/dathere/qsv)!
 
 ## ✨ Highlights
-- 🚀 fastest CSV-diffing library in the world
-    - compare two CSVs with 1,000,000 rows x 9 columns in __under 600ms__
+- 🚀 compare two CSVs with 1,000,000 rows x 9 columns in __under 600ms__
 - 🧵🧶 thread-pool agnostic
     - use your existing thread-pool (e.g. [rayon][rayon]) or use threads directly (via [crossbeam][crossbeam-scope]); configurable via [Cargo features](#getting-started)
 
