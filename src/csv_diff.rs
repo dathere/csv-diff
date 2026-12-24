@@ -15,6 +15,7 @@ use crate::csv_hash_task_spawner::{
 #[cfg(feature = "rayon-threads")]
 use crate::csv_hash_task_spawner::{CsvHashTaskSpawnerLocalBuilderRayon, CsvHashTaskSpawnerRayon};
 use crate::csv_parse_result::{CsvLeftRightParseResult, RecordHashWithPosition};
+use crate::csv_parser_hasher::{MAX_QUEUED_ROWS, SEND_BATCH_SIZE};
 use crate::diff_result::{DiffByteRecords, DiffByteRecordsIterator};
 use crate::error::{CsvDiffError, ParseError, Side};
 use crate::thread_scope_strategy::*;
@@ -116,7 +117,7 @@ where
     ) -> DiffByteRecordsIterator {
         use crossbeam_channel::unbounded;
 
-        let (sender_right, receiver) = bounded(10_000);
+        let (sender_right, receiver) = bounded(MAX_QUEUED_ROWS / SEND_BATCH_SIZE);
         let sender_left = sender_right.clone();
 
         let (sender_csv_recycle, receiver_csv_recycle) = unbounded();

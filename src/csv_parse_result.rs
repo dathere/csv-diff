@@ -56,6 +56,12 @@ impl RecordHashWithPosition {
     }
 }
 
+/// Consecutive rows of one CSV, on their way from its parser to the comparison.
+pub(crate) type ParseResultBatch = Vec<CsvLeftRightParseResult<CsvByteRecordWithHash>>;
+
+/// Records whose allocations the parsers can reuse.
+pub(crate) type RecycleBatch = Vec<csv::ByteRecord>;
+
 pub struct CsvByteRecordWithHash {
     pub(crate) byte_record: Result<csv::ByteRecord, ParseError>,
     pub(crate) record_hash: RecordHash,

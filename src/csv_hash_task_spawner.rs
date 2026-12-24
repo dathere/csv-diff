@@ -16,7 +16,9 @@ use crate::thread_scope_strategy::RayonScope;
 use crate::{
     csv::Csv,
     csv_hash_receiver_comparer::CsvHashReceiverStreamComparer,
-    csv_parse_result::{CsvByteRecordWithHash, RecordHashWithPosition},
+    csv_parse_result::{
+        CsvByteRecordWithHash, ParseResultBatch, RecordHashWithPosition, RecycleBatch,
+    },
     csv_parser_hasher::{CsvParserHasherLinesSender, CsvParserHasherSender},
     diff_result::DiffByteRecordsIterator,
     thread_scope_strategy::ThreadScoper,
@@ -25,16 +27,16 @@ use crossbeam_channel::{bounded, Receiver, Sender};
 use csv::Reader;
 
 pub struct CsvHashTaskSenderWithRecycleReceiver<R: Read> {
-    sender: Sender<CsvLeftRightParseResult<CsvByteRecordWithHash>>,
+    sender: Sender<ParseResultBatch>,
     csv: Csv<R>,
-    receiver_recycle_csv: Receiver<csv::ByteRecord>,
+    receiver_recycle_csv: Receiver<RecycleBatch>,
 }
 
 impl<R: Read> CsvHashTaskSenderWithRecycleReceiver<R> {
     pub(crate) fn new(
-        sender: Sender<CsvLeftRightParseResult<CsvByteRecordWithHash>>,
+        sender: Sender<ParseResultBatch>,
         csv: Csv<R>,
-        receiver_recycle_csv: Receiver<csv::ByteRecord>,
+        receiver_recycle_csv: Receiver<RecycleBatch>,
     ) -> Self {
         Self {
             sender,
@@ -87,9 +89,7 @@ pub trait CsvHashTaskSpawner {
         R: Read + Send,
         P: CsvParseResult<CsvLeftRightParseResult<CsvByteRecordWithHash>, CsvByteRecordWithHash>,
     {
-        let mut csv_parser_hasher: CsvParserHasherSender<
-            CsvLeftRightParseResult<CsvByteRecordWithHash>,
-        > = CsvParserHasherSender::new(csv_hash_task_sender.sender);
+        let mut csv_parser_hasher = CsvParserHasherSender::new(csv_hash_task_sender.sender);
         csv_parser_hasher.parse_and_hash::<R, P>(
             csv_hash_task_sender.csv,
             &primary_key_columns,

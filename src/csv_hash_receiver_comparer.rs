@@ -1,22 +1,22 @@
 use crate::{
     csv_diff::DuplicateKeyChecks,
     csv_headers::HeadersParsed,
-    csv_parse_result::{CsvByteRecordWithHash, CsvLeftRightParseResult},
+    csv_parse_result::{ParseResultBatch, RecycleBatch},
     diff_result::{DiffByteRecordFirstRow, DiffByteRecordsIterator},
 };
 use crossbeam_channel::{Receiver, Sender};
 
 pub struct CsvHashReceiverStreamComparer {
-    receiver: Receiver<CsvLeftRightParseResult<CsvByteRecordWithHash>>,
-    sender_csv_records_recycle: Sender<csv::ByteRecord>,
+    receiver: Receiver<ParseResultBatch>,
+    sender_csv_records_recycle: Sender<RecycleBatch>,
     headers: HeadersParsed,
     duplicate_key_checks: DuplicateKeyChecks,
 }
 
 impl CsvHashReceiverStreamComparer {
     pub(crate) fn new(
-        receiver: Receiver<CsvLeftRightParseResult<CsvByteRecordWithHash>>,
-        sender_csv_records_recycle: Sender<csv::ByteRecord>,
+        receiver: Receiver<ParseResultBatch>,
+        sender_csv_records_recycle: Sender<RecycleBatch>,
     ) -> Self {
         Self {
             receiver,
