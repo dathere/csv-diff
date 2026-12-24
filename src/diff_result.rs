@@ -298,7 +298,7 @@ impl DiffByteRecords {
     #[cfg_attr(
         feature = "rayon-threads",
         doc = r##"
-    use csv_diff::{csv_diff::CsvByteDiffLocal, csv::Csv};
+    use qsv_diff::{csv_diff::CsvByteDiffLocal, csv::Csv};
     use std::collections::HashSet;
     use std::iter::FromIterator;
     # fn main() -> Result<(), Box<dyn std::error::Error>> {

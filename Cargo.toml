@@ -1,20 +1,17 @@
 [package]
-name = "csv-diff"
-version = "0.1.2"
-authors = ["Jan Riemer <janriemer@tutanota.de>"]
-description = "Compare two CSVs - with ludicrous speed 🚀."
+name = "qsv-diff"
+version = "0.2.0"
+authors = ["Jan Riemer <janriemer@tutanota.de>", "Joel Natividad"]
+description = "Compare two CSVs - with ludicrous speed 🚀. A fork of csv-diff, maintained for qsv."
 edition = "2021"
 rust-version = "1.88"
-documentation = "https://docs.rs/csv-diff"
+documentation = "https://docs.rs/qsv-diff"
 readme = "README.md"
-repository = "https://gitlab.com/janriemer/csv-diff"
-homepage = "https://gitlab.com/janriemer/csv-diff"
+repository = "https://github.com/dathere/csv-diff"
 license = "MIT OR Apache-2.0"
 keywords = ["csv", "csv-diff", "diff", "difference", "compare"]
 categories = ["encoding", "parser-implementations"]
-
-[badges]
-maintenance = { status = "passively-maintained" }
+exclude = ["/.github", "/.gitlab-ci.yml", "/.serena"]
 
 [dependencies]
 csv = "1.3"

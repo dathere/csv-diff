@@ -50,8 +50,8 @@ for using an existing rayon thread-pool when creating `CsvByteDiff`.
     feature = "rayon-threads",
     doc = r##"
 ```
-use csv_diff::{csv_diff::CsvByteDiff, csv::Csv};
-use csv_diff::diff_row::{ByteRecordLineInfo, DiffByteRecord};
+use qsv_diff::{csv_diff::CsvByteDiff, csv::Csv};
+use qsv_diff::diff_row::{ByteRecordLineInfo, DiffByteRecord};
 use std::collections::HashSet;
 use std::iter::FromIterator;
 # fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -172,9 +172,9 @@ where
     feature = "rayon-threads",
     doc = r##"
 ```
-use csv_diff::{csv_diff::{CsvByteDiff, CsvByteDiffBuilder}, csv::Csv};
-use csv_diff::diff_row::{ByteRecordLineInfo, DiffByteRecord};
-use csv_diff::diff_result::DiffByteRecords;
+use qsv_diff::{csv_diff::{CsvByteDiff, CsvByteDiffBuilder}, csv::Csv};
+use qsv_diff::diff_row::{ByteRecordLineInfo, DiffByteRecord};
+use qsv_diff::diff_result::DiffByteRecords;
 use std::convert::TryInto;
 # fn main() -> Result<(), Box<dyn std::error::Error>> {
 // some csv data with a header, where the first column and third column represent a compound key
@@ -338,8 +338,8 @@ when creating `CsvByteDiffLocal`.
     feature = "rayon-threads",
     doc = r##"
 ```
-use csv_diff::{csv_diff::CsvByteDiffLocal, csv::Csv};
-use csv_diff::diff_row::{ByteRecordLineInfo, DiffByteRecord};
+use qsv_diff::{csv_diff::CsvByteDiffLocal, csv::Csv};
+use qsv_diff::diff_row::{ByteRecordLineInfo, DiffByteRecord};
 use std::collections::HashSet;
 use std::iter::FromIterator;
 # fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -389,8 +389,8 @@ pub struct CsvByteDiffLocal<T: CsvHashTaskSpawnerLocal> {
     feature = "rayon-threads",
     doc = r##"
 ```
-use csv_diff::{csv_diff::{CsvByteDiffLocal, CsvByteDiffLocalBuilder}, csv::Csv};
-use csv_diff::diff_row::{ByteRecordLineInfo, DiffByteRecord};
+use qsv_diff::{csv_diff::{CsvByteDiffLocal, CsvByteDiffLocalBuilder}, csv::Csv};
+use qsv_diff::diff_row::{ByteRecordLineInfo, DiffByteRecord};
 use std::collections::HashSet;
 use std::iter::FromIterator;
 # fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -646,8 +646,8 @@ where
     #[cfg_attr(
         feature = "rayon-threads",
         doc = r##"
-    use csv_diff::{csv_diff::CsvByteDiffLocal, csv::Csv};
-    use csv_diff::diff_row::{ByteRecordLineInfo, DiffByteRecord};
+    use qsv_diff::{csv_diff::CsvByteDiffLocal, csv::Csv};
+    use qsv_diff::diff_row::{ByteRecordLineInfo, DiffByteRecord};
     use std::collections::HashSet;
     use std::iter::FromIterator;
     # fn main() -> Result<(), Box<dyn std::error::Error>> {

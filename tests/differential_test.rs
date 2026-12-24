@@ -2,10 +2,10 @@
 //! on random CSVs. The seeds are fixed, so failures are reproducible.
 
 #[cfg(not(feature = "rayon-threads"))]
-use csv_diff::csv_hash_task_spawner::{
+use qsv_diff::csv_hash_task_spawner::{
     CsvHashTaskSpawnerBuilderStdThreads, CsvHashTaskSpawnerLocalBuilderCrossbeam,
 };
-use csv_diff::{
+use qsv_diff::{
     csv_diff::{CsvByteDiffBuilder, CsvByteDiffLocalBuilder},
     diff_row::{ByteRecordLineInfo, DiffByteRecord},
 };
@@ -157,7 +157,7 @@ impl Case {
                 self.reader(&self.left).into(),
                 self.reader(&self.right).into(),
             )
-            .collect::<csv_diff::Result<Vec<_>>>()
+            .collect::<qsv_diff::Result<Vec<_>>>()
             .expect("diff succeeds");
         normalize(&diffs)
     }

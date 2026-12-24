@@ -1,7 +1,8 @@
 /*!
 Find the difference between two CSVs - with ludicrous speed!🚀
 
-`csv-diff` finds the difference between two CSVs.
+`qsv-diff` finds the difference between two CSVs.
+It is a fork of [`csv-diff`](https://crates.io/crates/csv-diff) by Jan Riemer, maintained for [qsv](https://github.com/dathere/qsv).
 It is the fastest CSV-diffing library in the world!
 Comparing two 1,000,000 rows x 9 columns CSVs takes __under 600ms__ (when using [raw bytes](csv_diff::CsvByteDiffLocal::diff)).
 It is *thread-pool-agnostic*, meaning you can provide your own existing thread-pool
