@@ -6,11 +6,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## 0.2.0 (23. December, 2026)
+
+First release of `qsv-diff`, a fork of [`csv-diff`](https://gitlab.com/janriemer/csv-diff) by Jan Riemer. All versions up to 0.1.2 were released as `csv-diff`.
+
+### Added
+- Opt-in detection of duplicate primary keys for each side, with `duplicate_key_check` on `CsvByteDiffBuilder` and `CsvByteDiffLocalBuilder`. A repeated key is reported as `CsvDiffError::DuplicateKey`.
+
 ### Changed
+- __Breaking:__ The crate is now called `qsv-diff`, so paths start with `qsv_diff::` instead of `csv_diff::`. Module names are unchanged.
+- __Breaking:__ `CsvByteDiffLocal::diff`, `DiffByteRecordsIterator` and `DiffByteRecordsIterator::try_to_diff_byte_records` return the new `CsvDiffError` instead of `csv::Error`. CSV errors are available through `CsvDiffError::Csv`.
+- __Breaking:__ The crate's `Result` type uses `CsvDiffError` by default and is no longer a re-export of `csv::Result`.
 - Improve performance and reduce peak memory usage of `CsvByteDiffLocal` by sending records in batches and no longer storing hashes of equal records.
 - Improve performance of `CsvByteDiff` by sending rows in batches of 256. With a slow input, rows are only compared once a batch is full or the input ends. If both CSVs have no headers, `CsvByteDiff::diff` returns after the first two batches instead of the first two rows.
 
 ### Fixed
+- Changes are no longer missed, when the same bytes are split differently into fields, e.g. `1,23` and `12,3`. This also affected compound primary keys and trailing empty fields.
+- A primary key column that doesn't exist in a record is now an error (`CsvDiffError::KeyColumnOutOfRange`). Before, the column was ignored, which could lead to wrong results or no reported differences at all.
+- `field_indices` of modified records now includes fields that exist on only one side.
 - `CsvByteDiffLocal` returns an error instead of panicking, when a CSV can't be re-read after it has been hashed. If a CSV got shorter in the meantime, this is now an error as well, instead of a wrong result with empty records.
 - `CsvByteDiff` no longer hangs, when both CSVs have no headers and the rayon thread pool has only one thread.
 

@@ -1,8 +1,7 @@
 #![cfg(feature = "rayon-threads")]
 
-use ::csv_diff::csv::Csv;
 use criterion::{criterion_group, criterion_main, BenchmarkId, Criterion, Throughput};
-use csv_diff::csv_diff;
+use qsv_diff::{csv::Csv, csv_diff};
 use std::io::Cursor;
 use utils::csv_generator::CsvGenerator;
 

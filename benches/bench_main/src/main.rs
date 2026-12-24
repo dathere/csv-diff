@@ -1,6 +1,6 @@
 use criterion::black_box;
-use csv_diff::csv::Csv;
-use csv_diff::csv_diff::*;
+use qsv_diff::csv::Csv;
+use qsv_diff::csv_diff::*;
 use std::io::Cursor;
 use utils::csv_generator::*;
 

@@ -1,17 +1,17 @@
 #[cfg(test)]
 mod integration_test {
-    use csv_diff::csv::Csv;
+    use pretty_assertions::assert_eq;
+    use qsv_diff::csv::Csv;
     #[cfg(not(feature = "rayon-threads"))]
-    use csv_diff::csv_hash_task_spawner::{
+    use qsv_diff::csv_hash_task_spawner::{
         CsvHashTaskSpawnerBuilderStdThreads, CsvHashTaskSpawnerStdThreads,
     };
     #[cfg(not(feature = "rayon-threads"))]
-    use csv_diff::diff_result::DiffByteRecords;
-    use csv_diff::diff_result::DiffByteRecordsIterator;
-    use csv_diff::diff_row::{ByteRecordLineInfo, DiffByteRecord};
+    use qsv_diff::diff_result::DiffByteRecords;
+    use qsv_diff::diff_result::DiffByteRecordsIterator;
+    use qsv_diff::diff_row::{ByteRecordLineInfo, DiffByteRecord};
     #[cfg(feature = "rayon-threads")]
-    use csv_diff::{csv_diff::DuplicateKeyCheck, CsvDiffError, Side};
-    use pretty_assertions::assert_eq;
+    use qsv_diff::{csv_diff::DuplicateKeyCheck, CsvDiffError, Side};
     use std::{error::Error, io::Cursor};
 
     /// Reads normally until the first seek, i.e. until records are re-read.
@@ -55,12 +55,12 @@ mod integration_test {
                     .into()
             };
             #[cfg(feature = "rayon-threads")]
-            let csv_diff = csv_diff::csv_diff::CsvByteDiffLocal::new()?;
+            let csv_diff = qsv_diff::csv_diff::CsvByteDiffLocal::new()?;
             #[cfg(not(feature = "rayon-threads"))]
-            let csv_diff = csv_diff::csv_diff::CsvByteDiffLocal::new();
+            let csv_diff = qsv_diff::csv_diff::CsvByteDiffLocal::new();
 
             match csv_diff.diff(csv(left), csv(right)) {
-                Err(csv_diff::CsvDiffError::Csv(e)) => match e.kind() {
+                Err(qsv_diff::CsvDiffError::Csv(e)) => match e.kind() {
                     csv::ErrorKind::Io(e) => assert_eq!(e.kind(), expected),
                     other => panic!("expected an I/O error, got {other:?}"),
                 },
@@ -104,9 +104,9 @@ mod integration_test {
             let (left, right) = (csv("old"), csv("new"));
 
             #[cfg(feature = "rayon-threads")]
-            let csv_diff = csv_diff::csv_diff::CsvByteDiffLocal::new()?;
+            let csv_diff = qsv_diff::csv_diff::CsvByteDiffLocal::new()?;
             #[cfg(not(feature = "rayon-threads"))]
-            let csv_diff = csv_diff::csv_diff::CsvByteDiffLocal::new();
+            let csv_diff = qsv_diff::csv_diff::CsvByteDiffLocal::new();
 
             let mut diff_res = csv_diff.diff(
                 Csv::with_reader_seek(left.as_bytes()),
@@ -135,9 +135,9 @@ mod integration_test {
 
     fn streaming_diff(has_headers: bool, left: String, right: String) -> DiffByteRecordsIterator {
         #[cfg(feature = "rayon-threads")]
-        let builder = csv_diff::csv_diff::CsvByteDiffBuilder::new();
+        let builder = qsv_diff::csv_diff::CsvByteDiffBuilder::new();
         #[cfg(not(feature = "rayon-threads"))]
-        let builder = csv_diff::csv_diff::CsvByteDiffBuilder::<CsvHashTaskSpawnerStdThreads>::new(
+        let builder = qsv_diff::csv_diff::CsvByteDiffBuilder::<CsvHashTaskSpawnerStdThreads>::new(
             CsvHashTaskSpawnerBuilderStdThreads::new(),
         );
         let csv = |data: String| -> Csv<Cursor<String>> {
@@ -246,7 +246,7 @@ mod integration_test {
                     .num_threads(1)
                     .build()
                     .expect("can build thread pool");
-                let csv_diff = csv_diff::csv_diff::CsvByteDiffBuilder::new()
+                let csv_diff = qsv_diff::csv_diff::CsvByteDiffBuilder::new()
                     .rayon_thread_pool(std::sync::Arc::new(thread_pool))
                     .build()
                     .expect("valid builder");
@@ -271,7 +271,7 @@ mod integration_test {
     #[cfg(feature = "rayon-threads")]
     #[test]
     fn create_default_instance_and_diff_with_cursor() -> Result<(), Box<dyn Error>> {
-        let csv_diff = csv_diff::csv_diff::CsvByteDiffLocal::new()?;
+        let csv_diff = qsv_diff::csv_diff::CsvByteDiffLocal::new()?;
         let csv_left = "\
                         header1,header2,header3\n\
                         a,b,c";
@@ -300,7 +300,7 @@ mod integration_test {
     #[cfg(feature = "rayon-threads")]
     #[test]
     fn local_create_default_instance_and_diff_without_cursor() -> Result<(), Box<dyn Error>> {
-        let csv_diff = csv_diff::csv_diff::CsvByteDiffLocal::new()?;
+        let csv_diff = qsv_diff::csv_diff::CsvByteDiffLocal::new()?;
         let csv_left = "\
                         header1,header2,header3\n\
                         a,b,c";
@@ -342,13 +342,13 @@ mod integration_test {
             field_indices: vec![2],
         }];
 
-        let diff_local = csv_diff::csv_diff::CsvByteDiffLocal::new()?.diff(
+        let diff_local = qsv_diff::csv_diff::CsvByteDiffLocal::new()?.diff(
             Csv::with_reader_seek(csv_left.as_bytes()),
             Csv::with_reader_seek(csv_right.as_bytes()),
         )?;
         assert_eq!(diff_local.as_slice(), expected.as_slice());
 
-        let diff_streaming = csv_diff::csv_diff::CsvByteDiff::new()?
+        let diff_streaming = qsv_diff::csv_diff::CsvByteDiff::new()?
             .diff(
                 Csv::with_reader(csv_left.as_bytes()),
                 Csv::with_reader(csv_right.as_bytes()),
@@ -367,8 +367,8 @@ mod integration_test {
         flexible: bool,
     ) -> Result<
         (
-            csv_diff::Result<csv_diff::diff_result::DiffByteRecords>,
-            csv_diff::Result<csv_diff::diff_result::DiffByteRecords>,
+            qsv_diff::Result<qsv_diff::diff_result::DiffByteRecords>,
+            qsv_diff::Result<qsv_diff::diff_result::DiffByteRecords>,
         ),
         Box<dyn Error>,
     > {
@@ -377,11 +377,11 @@ mod integration_test {
                 .flexible(flexible)
                 .from_reader(Cursor::new(s.as_bytes()))
         };
-        let local = csv_diff::csv_diff::CsvByteDiffLocalBuilder::new()
+        let local = qsv_diff::csv_diff::CsvByteDiffLocalBuilder::new()
             .primary_key_columns(keys.iter().copied())
             .build()?
             .diff(reader(csv_left).into(), reader(csv_right).into());
-        let streaming = csv_diff::csv_diff::CsvByteDiffBuilder::new()
+        let streaming = qsv_diff::csv_diff::CsvByteDiffBuilder::new()
             .primary_key_columns(keys.iter().copied())
             .build()?
             .diff(reader(csv_left).into(), reader(csv_right).into())
@@ -391,7 +391,7 @@ mod integration_test {
 
     #[cfg(feature = "rayon-threads")]
     fn assert_key_out_of_range(
-        res: csv_diff::Result<csv_diff::diff_result::DiffByteRecords>,
+        res: qsv_diff::Result<qsv_diff::diff_result::DiffByteRecords>,
         expected_side: Option<Side>,
         expected_line: u64,
         expected_column: usize,
@@ -478,12 +478,12 @@ mod integration_test {
         right: DuplicateKeyCheck,
     ) -> Result<
         (
-            csv_diff::Result<csv_diff::diff_result::DiffByteRecords>,
-            csv_diff::Result<csv_diff::diff_result::DiffByteRecords>,
+            qsv_diff::Result<qsv_diff::diff_result::DiffByteRecords>,
+            qsv_diff::Result<qsv_diff::diff_result::DiffByteRecords>,
         ),
         Box<dyn Error>,
     > {
-        let local = csv_diff::csv_diff::CsvByteDiffLocalBuilder::new()
+        let local = qsv_diff::csv_diff::CsvByteDiffLocalBuilder::new()
             .primary_key_columns(keys.iter().copied())
             .duplicate_key_check(Side::Left, left)
             .duplicate_key_check(Side::Right, right)
@@ -496,7 +496,7 @@ mod integration_test {
                 d.sort_by_line();
                 d
             });
-        let streaming = csv_diff::csv_diff::CsvByteDiffBuilder::new()
+        let streaming = qsv_diff::csv_diff::CsvByteDiffBuilder::new()
             .primary_key_columns(keys.iter().copied())
             .duplicate_key_check(Side::Left, left)
             .duplicate_key_check(Side::Right, right)
@@ -515,7 +515,7 @@ mod integration_test {
 
     #[cfg(feature = "rayon-threads")]
     fn assert_duplicate_key(
-        res: csv_diff::Result<csv_diff::diff_result::DiffByteRecords>,
+        res: qsv_diff::Result<qsv_diff::diff_result::DiffByteRecords>,
         expected_side: Side,
         expected_line: u64,
     ) {
@@ -627,7 +627,7 @@ mod integration_test {
     #[cfg(feature = "rayon-threads")]
     #[test]
     fn streaming_create_default_instance_and_diff_without_cursor() -> Result<(), Box<dyn Error>> {
-        let csv_diff = csv_diff::csv_diff::CsvByteDiff::new()?;
+        let csv_diff = qsv_diff::csv_diff::CsvByteDiff::new()?;
         let csv_left = "\
                         header1,header2,header3\n\
                         a,b,c";
@@ -640,7 +640,7 @@ mod integration_test {
         );
 
         let diff_rows_actual: Vec<DiffByteRecord> =
-            diff_res.collect::<csv_diff::Result<Vec<_>>>()?;
+            diff_res.collect::<qsv_diff::Result<Vec<_>>>()?;
 
         let diff_rows_expected = vec![DiffByteRecord::Modify {
             delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
@@ -657,7 +657,7 @@ mod integration_test {
     #[test]
     fn local_create_instance_with_builder_and_diff_with_cursor() -> Result<(), Box<dyn Error>> {
         let thread_pool = rayon::ThreadPoolBuilder::new().build()?;
-        let csv_diff = csv_diff::csv_diff::CsvByteDiffLocalBuilder::new()
+        let csv_diff = qsv_diff::csv_diff::CsvByteDiffLocalBuilder::new()
             .rayon_thread_pool(&thread_pool)
             .build()?;
         let csv_left = "\
@@ -689,7 +689,7 @@ mod integration_test {
     #[test]
     fn local_create_instance_with_builder_and_diff_without_cursor() -> Result<(), Box<dyn Error>> {
         let thread_pool = rayon::ThreadPoolBuilder::new().build()?;
-        let csv_diff = csv_diff::csv_diff::CsvByteDiffLocalBuilder::new()
+        let csv_diff = qsv_diff::csv_diff::CsvByteDiffLocalBuilder::new()
             .rayon_thread_pool(&thread_pool)
             .build()?;
         let csv_left = "\
@@ -724,7 +724,7 @@ mod integration_test {
         use std::sync::Arc;
 
         let thread_pool = rayon::ThreadPoolBuilder::new().build()?;
-        let csv_diff = csv_diff::csv_diff::CsvByteDiffBuilder::new()
+        let csv_diff = qsv_diff::csv_diff::CsvByteDiffBuilder::new()
             .rayon_thread_pool(Arc::new(thread_pool))
             .build()?;
         let csv_left = "\
@@ -738,7 +738,7 @@ mod integration_test {
             Csv::with_reader(csv_right.as_bytes()),
         );
 
-        let diff_rows_actual = diff_res.collect::<csv_diff::Result<Vec<DiffByteRecord>>>()?;
+        let diff_rows_actual = diff_res.collect::<qsv_diff::Result<Vec<DiffByteRecord>>>()?;
 
         let diff_rows_expected = vec![DiffByteRecord::Modify {
             delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
@@ -755,7 +755,7 @@ mod integration_test {
     #[test]
     fn local_create_instance_with_builder_set_all_and_diff() -> Result<(), Box<dyn Error>> {
         let thread_pool = rayon::ThreadPoolBuilder::new().build()?;
-        let csv_diff = csv_diff::csv_diff::CsvByteDiffLocalBuilder::new()
+        let csv_diff = qsv_diff::csv_diff::CsvByteDiffLocalBuilder::new()
             .rayon_thread_pool(&thread_pool)
             .primary_key_columns(std::iter::once(0))
             .build()?;
@@ -790,7 +790,7 @@ mod integration_test {
         use std::sync::Arc;
 
         let thread_pool = rayon::ThreadPoolBuilder::new().build()?;
-        let csv_diff = csv_diff::csv_diff::CsvByteDiffBuilder::new()
+        let csv_diff = qsv_diff::csv_diff::CsvByteDiffBuilder::new()
             .rayon_thread_pool(Arc::new(thread_pool))
             .primary_key_columns(std::iter::once(0))
             .build()?;
@@ -805,7 +805,7 @@ mod integration_test {
             Csv::with_reader(csv_right.as_bytes()),
         );
 
-        let diff_rows_actual = diff_res.collect::<csv_diff::Result<Vec<DiffByteRecord>>>()?;
+        let diff_rows_actual = diff_res.collect::<qsv_diff::Result<Vec<DiffByteRecord>>>()?;
 
         let diff_rows_expected = vec![DiffByteRecord::Modify {
             delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
@@ -821,10 +821,10 @@ mod integration_test {
     #[cfg(feature = "rayon-threads")]
     #[test]
     fn local_diffbyterecords_sort_by_columns() -> Result<(), Box<dyn Error>> {
-        use csv_diff::diff_result::ColumnIdx;
+        use qsv_diff::diff_result::ColumnIdx;
 
         let thread_pool = rayon::ThreadPoolBuilder::new().build()?;
-        let csv_diff = csv_diff::csv_diff::CsvByteDiffLocalBuilder::new()
+        let csv_diff = qsv_diff::csv_diff::CsvByteDiffLocalBuilder::new()
             .rayon_thread_pool(&thread_pool)
             .build()?;
         let csv_left = "\
@@ -868,7 +868,7 @@ mod integration_test {
     #[cfg(feature = "rayon-threads")]
     #[test]
     fn local_diff_result_should_have_max_columns_and_headers() -> Result<(), Box<dyn Error>> {
-        let csv_diff = csv_diff::csv_diff::CsvByteDiffLocal::new()?;
+        let csv_diff = qsv_diff::csv_diff::CsvByteDiffLocal::new()?;
         let csv_left = "\
                         header1,header2,header3\n\
                         a,_,c\n\
@@ -916,7 +916,7 @@ mod integration_test {
     #[cfg(feature = "rayon-threads")]
     #[test]
     fn streaming_diff_result_should_have_max_columns_and_headers() -> Result<(), Box<dyn Error>> {
-        let csv_diff = csv_diff::csv_diff::CsvByteDiff::new()?;
+        let csv_diff = qsv_diff::csv_diff::CsvByteDiff::new()?;
         let csv_left = "\
                         header1,header2,header3\n\
                         a,_,c\n\
@@ -1005,9 +1005,9 @@ mod integration_test {
     #[cfg(feature = "rayon-threads")]
     #[test]
     fn streaming_collect_into_diffbyterecords_then_sort_by_columns() -> Result<(), Box<dyn Error>> {
-        use csv_diff::diff_result::{ColumnIdx, DiffByteRecords};
+        use qsv_diff::diff_result::{ColumnIdx, DiffByteRecords};
 
-        let csv_diff = csv_diff::csv_diff::CsvByteDiffBuilder::new().build()?;
+        let csv_diff = qsv_diff::csv_diff::CsvByteDiffBuilder::new().build()?;
         let csv_left = "\
                         header1,header2,header3\n\
                         a,_,c\n\
@@ -1051,9 +1051,9 @@ mod integration_test {
     #[test]
     fn local_create_instance_with_builder_crossbeam_and_diff_with_cursor(
     ) -> Result<(), Box<dyn Error>> {
-        use csv_diff::csv_hash_task_spawner::CsvHashTaskSpawnerLocalBuilderCrossbeam;
+        use qsv_diff::csv_hash_task_spawner::CsvHashTaskSpawnerLocalBuilderCrossbeam;
 
-        let csv_byte_diff = csv_diff::csv_diff::CsvByteDiffLocalBuilder::new(
+        let csv_byte_diff = qsv_diff::csv_diff::CsvByteDiffLocalBuilder::new(
             CsvHashTaskSpawnerLocalBuilderCrossbeam::new(),
         )
         .build()?;
@@ -1086,9 +1086,9 @@ mod integration_test {
     #[test]
     fn local_create_instance_with_builder_crossbeam_and_diff_without_cursor(
     ) -> Result<(), Box<dyn Error>> {
-        use csv_diff::csv_hash_task_spawner::CsvHashTaskSpawnerLocalBuilderCrossbeam;
+        use qsv_diff::csv_hash_task_spawner::CsvHashTaskSpawnerLocalBuilderCrossbeam;
 
-        let csv_byte_diff = csv_diff::csv_diff::CsvByteDiffLocalBuilder::new(
+        let csv_byte_diff = qsv_diff::csv_diff::CsvByteDiffLocalBuilder::new(
             CsvHashTaskSpawnerLocalBuilderCrossbeam::new(),
         )
         .build()?;
@@ -1122,7 +1122,7 @@ mod integration_test {
     fn streaming_create_instance_with_builder_std_threads_and_diff_without_cursor(
     ) -> Result<(), Box<dyn Error>> {
         let csv_byte_diff =
-            csv_diff::csv_diff::CsvByteDiffBuilder::<CsvHashTaskSpawnerStdThreads>::new(
+            qsv_diff::csv_diff::CsvByteDiffBuilder::<CsvHashTaskSpawnerStdThreads>::new(
                 CsvHashTaskSpawnerBuilderStdThreads::new(),
             )
             .build()?;
@@ -1137,7 +1137,7 @@ mod integration_test {
             Csv::with_reader(csv_right.as_bytes()),
         );
 
-        let diff_rows_actual = diff_res.collect::<csv_diff::Result<Vec<DiffByteRecord>>>()?;
+        let diff_rows_actual = diff_res.collect::<qsv_diff::Result<Vec<DiffByteRecord>>>()?;
 
         let diff_rows_expected = vec![DiffByteRecord::Modify {
             delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),
@@ -1155,7 +1155,7 @@ mod integration_test {
     fn streaming_create_instance_with_builder_std_threads_and_diff_and_try_into(
     ) -> Result<(), Box<dyn Error>> {
         let csv_byte_diff =
-            csv_diff::csv_diff::CsvByteDiffBuilder::<CsvHashTaskSpawnerStdThreads>::new(
+            qsv_diff::csv_diff::CsvByteDiffBuilder::<CsvHashTaskSpawnerStdThreads>::new(
                 CsvHashTaskSpawnerBuilderStdThreads::new(),
             )
             .build()?;
@@ -1189,13 +1189,13 @@ mod integration_test {
     #[cfg(not(feature = "rayon-threads"))]
     mod custom_scoped_threads {
         use super::*;
-        use csv_diff::{
+        use pretty_assertions::assert_eq;
+        use qsv_diff::{
             csv_hash_task_spawner::{
                 CsvHashTaskLineSenders, CsvHashTaskSpawnerLocal, CsvHashTaskSpawnerLocalBuilder,
             },
             csv_parse_result::{CsvParseResultLeft, CsvParseResultRight, RecordHashWithPosition},
         };
-        use pretty_assertions::assert_eq;
         use std::{
             collections::HashSet,
             io::{Read, Seek},
@@ -1265,7 +1265,7 @@ mod integration_test {
         #[test]
         fn local_create_instance_with_builder_custom_scoped_threads_and_diff(
         ) -> Result<(), Box<dyn Error>> {
-            let csv_byte_diff = csv_diff::csv_diff::CsvByteDiffLocalBuilder::new(
+            let csv_byte_diff = qsv_diff::csv_diff::CsvByteDiffLocalBuilder::new(
                 CsvHashTaskSpawnerBuilderCustom::new(4),
             )
             .primary_key_columns(std::iter::once(0))
@@ -1300,11 +1300,11 @@ mod integration_test {
     mod custom_threads {
         use super::*;
         use crossbeam_channel::bounded;
-        use csv_diff::{
+        use pretty_assertions::assert_eq;
+        use qsv_diff::{
             csv_hash_task_spawner::{CsvHashTaskSpawner, CsvHashTaskSpawnerBuilder},
             csv_parse_result::{CsvByteRecordWithHash, CsvParseResultLeft, CsvParseResultRight},
         };
-        use pretty_assertions::assert_eq;
         use std::{collections::HashSet, io::Read};
 
         struct CsvHashTaskSpawnerCustom;
@@ -1318,13 +1318,13 @@ mod integration_test {
         impl CsvHashTaskSpawner for CsvHashTaskSpawnerCustom {
             fn spawn_hashing_tasks_and_send_result<R: Read + Send + 'static>(
                 self,
-                csv_hash_task_sender_left: csv_diff::csv_hash_task_spawner::CsvHashTaskSenderWithRecycleReceiver<R>,
-                csv_hash_task_sender_right: csv_diff::csv_hash_task_spawner::CsvHashTaskSenderWithRecycleReceiver<R>,
-                csv_hash_receiver_comparer: csv_diff::csv_hash_receiver_comparer::CsvHashReceiverStreamComparer,
+                csv_hash_task_sender_left: qsv_diff::csv_hash_task_spawner::CsvHashTaskSenderWithRecycleReceiver<R>,
+                csv_hash_task_sender_right: qsv_diff::csv_hash_task_spawner::CsvHashTaskSenderWithRecycleReceiver<R>,
+                csv_hash_receiver_comparer: qsv_diff::csv_hash_receiver_comparer::CsvHashReceiverStreamComparer,
                 primary_key_columns: HashSet<usize>,
             ) -> (
                 Self,
-                crossbeam_channel::Receiver<csv_diff::diff_result::DiffByteRecordsIterator>,
+                crossbeam_channel::Receiver<qsv_diff::diff_result::DiffByteRecordsIterator>,
             )
             where
                 Self: Sized,
@@ -1374,7 +1374,7 @@ mod integration_test {
         fn streaming_create_instance_with_builder_custom_threads_and_diff(
         ) -> Result<(), Box<dyn Error>> {
             let csv_byte_diff =
-                csv_diff::csv_diff::CsvByteDiffBuilder::new(CsvHashTaskSpawnerBuilderCustom::new())
+                qsv_diff::csv_diff::CsvByteDiffBuilder::new(CsvHashTaskSpawnerBuilderCustom::new())
                     .primary_key_columns(std::iter::once(0))
                     .build()?;
             let csv_left = "\
@@ -1388,7 +1388,7 @@ mod integration_test {
                 Csv::with_reader(csv_right.as_bytes()),
             );
 
-            let diff_rows_actual = diff_res.collect::<csv_diff::Result<Vec<DiffByteRecord>>>()?;
+            let diff_rows_actual = diff_res.collect::<qsv_diff::Result<Vec<DiffByteRecord>>>()?;
 
             let diff_rows_expected = vec![DiffByteRecord::Modify {
                 delete: ByteRecordLineInfo::new(csv::ByteRecord::from(vec!["a", "b", "c"]), 2),

@@ -13,7 +13,7 @@ impl<R: Read + Seek + Send> Csv<R> {
         feature = "rayon-threads",
         doc = r##"
 ```
-use csv_diff::{csv_diff::CsvByteDiffLocal, csv::Csv};
+use qsv_diff::{csv_diff::CsvByteDiffLocal, csv::Csv};
 # fn main() -> Result<(), Box<dyn std::error::Error>> {
 let csv_data_left = "id,name,kind\n\
                     1,lemon,fruit\n\
