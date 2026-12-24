@@ -63,8 +63,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo fmt --check
       - run: cargo clippy --all-targets ${{ matrix.features.flags }} -- -D warnings
-      # Existing rustdoc warnings are not yet denied; only errors fail.
       - run: cargo doc --no-deps ${{ matrix.features.flags }}
+        env:
+          RUSTDOCFLAGS: -D warnings
 
   kani:
     runs-on: ubuntu-latest

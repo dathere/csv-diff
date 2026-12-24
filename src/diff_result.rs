@@ -52,7 +52,7 @@ impl DiffByteRecords {
         self.num_columns
     }
 
-    /// Sort the underlying [`DiffByteRecord`](crate::diff_row::DiffByteRecord)s by line.
+    /// Sort the underlying [`DiffByteRecord`]s by line.
     ///
     /// Note that comparison is done in parallel. Therefore, __without calling this method__, the resulting `DiffByteRecord`s are out of order
     /// after the comparison (with regard to their line in the original CSV).
@@ -423,7 +423,7 @@ impl IntoIterator for DiffByteRecords {
     }
 }
 
-/// Consuming iterator that can be created from [`DiffByteRecords`](DiffByteRecords)
+/// Consuming iterator that can be created from [`DiffByteRecords`]
 pub struct DiffByteRecordsIntoIterator {
     inner: std::vec::IntoIter<DiffByteRecord>,
     headers: Headers,
@@ -491,7 +491,7 @@ impl RecordRecycler {
 }
 
 /// Emits all information about the difference between two CSVs as
-/// [`Result`](crate::Result)<[`DiffByteRecord`](crate::diff_row::DiffByteRecord)>, after they have been compared with
+/// [`Result`](crate::Result)<[`DiffByteRecord`]>, after they have been compared with
 /// [`CsvByteDiff.diff`](crate::csv_diff::CsvByteDiff::diff).
 /// CSV records that are equal are __not__ emitted by this iterator.
 ///

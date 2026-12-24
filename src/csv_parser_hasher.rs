@@ -88,22 +88,12 @@ impl CsvParserHasherLinesSender<CsvLeftRightParseResult<RecordHashWithPosition>>
         if csv_reader.read_byte_record(&mut csv_record)? {
             let fields_as_key = sorted_key_columns(primary_key_columns);
             let max_key_idx = max_key_idx(&fields_as_key);
-            // TODO: maybe use this in order to only hash fields that are values and not act
-            // as primary keys. We should probably only do this, if primary key field indices are
-            // contiguous, because otherwise we will have multiple calls to our hashing function,
-            // which could hurt performance.
-            // let num_of_fields = csv_record.len();
-            // let fields_as_value: Vec<_> = (0..num_of_fields)
-            //     .filter(|x| !primary_key_columns.contains(x))
-            //     .collect();
-
             let mut batch = Vec::with_capacity(SEND_BATCH_SIZE);
             let mut line = 1;
             loop {
                 check_key_in_range(&csv_record, max_key_idx)?;
                 let key = csv_record.hash_key_fields(fields_as_key.as_slice());
                 seen_keys.check(key, &csv_record)?;
-                // TODO: don't hash all of it -> exclude the key fields (see below)
                 let hash_record = csv_record.hash_record();
                 let pos = csv_record.position().expect("a record position");
                 batch.push(
@@ -156,10 +146,6 @@ impl CsvParserHasherSender<ParseResultBatch> {
         let max_key_idx = max_key_idx(&fields_as_key);
         let mut batch = Vec::with_capacity(SEND_BATCH_SIZE);
         let mut recycled_records = RecycleBatch::new();
-        // TODO: maybe use this in order to only hash fields that are values and not act
-        // as primary keys. We should probably only do this, if primary key field indices are
-        // contiguous, because otherwise we will have multiple calls to our hashing function,
-        // which could hurt performance.
         loop {
             match csv_reader.read_byte_record(&mut csv_record) {
                 Ok(true) => {

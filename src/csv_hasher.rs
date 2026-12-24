@@ -30,7 +30,8 @@ impl CsvHasherExt for csv::ByteRecord {
 
     #[inline]
     fn hash_record(&self) -> u128 {
-        // TODO: don't hash all of it -> exclude the key fields
+        // Key fields are included on purpose: leaving them out was not measurably faster,
+        // and slower for keys that split the record into several parts to hash.
         let mut hasher = Xxh3::new();
         // field count and lengths are batched through a stack buffer,
         // as many tiny `update` calls are much slower than a few larger ones
